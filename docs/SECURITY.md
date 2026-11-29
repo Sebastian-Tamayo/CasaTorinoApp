@@ -59,16 +59,17 @@ Internet
 
 `.gitignore` cubre `.env`, `.env.*`, `.vercel/`, `*.pem` y la clave privada QZ.
 
-### 3.2 Hardcodes conocidos (deuda / riesgo)
+### 3.2 Hardcodes / mitigaciones aplicadas
 
-| Ubicación | Qué | Severidad | Mitigación recomendada |
-|-----------|-----|-----------|------------------------|
-| `reservas/src/config.ts` | PIN staff compartido `0912` (mismo hub interno) en cliente | **Alta** | Mover a env / API; no imprimir en UI |
-| `web/api/_tpvUsers.js` | `CREATE_USER_PIN` / `HUB_ACCESS_PIN` fallback | **Media** | Solo `process.env.*` sin fallback en código |
-| `web/api/_tpvAudit.js` | `ADMIN_PIN` legacy | **Media** | Eliminar; usar `adminPinOk` / env |
-| Clientes sync (`tpvSync.js`, etc.) | URL + publishable key Supabase | **Media\*** | Esperado para Realtime; endurecer RLS (ver §4) |
+| Ubicación | Qué | Estado |
+|-----------|-----|--------|
+| `reservas/src/config.ts` | `STAFF_PIN` vía `VITE_STAFF_PIN` (fallback `0912`); UI ya no imprime el número | Mitigado parcial |
+| `web/api/_tpvUsers.js` | `CREATE_USER_PIN` / `HUB_ACCESS_PIN` leen env; fallback solo si falta env | Mitigado parcial |
+| `web/api/_tpvAudit.js` | `ADMIN_PIN` legacy eliminado | Hecho |
+| `web/api/tpv-auth.js` | Rate-limit PIN (~80 / 15 min / IP) + CORS allowlist | Hecho |
+| Clientes sync (`tpvSync.js`, etc.) | Publishable key + escritura directa `ops_kv` (Hobby CPU) | **No se puede cerrar del todo** sin rediseño; ver SQL `012` acotado |
 
-\*Las publishable/anon keys son públicas por diseño en Supabase; **el riesgo real es el RLS demasiado permisivo**, no el hecho de que la key esté en el JS.
+\*Las publishable/anon keys son públicas por diseño en Supabase; el riesgo real es un RLS demasiado permisivo.
 
 **Regla de equipo:** nunca subir `.env`, tokens, ni PINs reales a README / issues / commits.
 
@@ -79,13 +80,10 @@ Internet
 ### 4.1 Tabla operativa `public.ops_kv`
 
 - Clave/valor JSONB compartida por TPV, cocina, jornada, carta, reservas, cierres.
-- Migración (`006_ops_kv.sql`): **RLS habilitado** con política `FOR ALL TO anon, authenticated USING (true)`.
-- **Riesgo:** cualquier cliente con la publishable/anon key puede, vía PostgREST, leer/escribir el store operativo si esa política sigue activa en el proyecto.
-- **Mitigación objetivo (sin desplegar aún):**
-  1. Revocar `ALL` a `anon` en `ops_kv`.
-  2. Escritura solo con `service_role` desde APIs Vercel.
-  3. Realtime: canal acotado / RPC o suscripción autenticada; o fila espejo de “eventos” sin datos sensibles.
-  4. Mantener merge TPV (`tpvSync` ↔ `_tpvMerge`) detrás de API + cookie.
+- Migración (`006_ops_kv.sql`): **RLS habilitado** con política `FOR ALL TO anon, authenticated USING (true)` (estado histórico).
+- El navegador **escribe** `tpv` / `floor_plan` / alertas / audit a propósito (ahorro CPU Hobby). Cerrar anon por completo rompería sala.
+- **Mitigación acotada (manual en Supabase):** `web/supabase/012_ops_kv_key_scope.sql` — anon solo esas claves; `jornada`, `carta`, `tpv_users`, `cierres` quedan para `service_role`.
+- **Antes de ejecutar 012:** confirmar `SUPABASE_SERVICE_ROLE_KEY` en los 3 proyectos Vercel.
 
 ### 4.2 `shift_notes`
 
@@ -94,9 +92,8 @@ Internet
 
 ### 4.3 `time_logs` (fichaje RD-ley 8/2019)
 
-- RLS ON con política abierta a `anon`/`authenticated` + `GRANT SELECT, INSERT` (sin UPDATE/DELETE a anon).
-- Inmutabilidad práctica desde la app; borrados solo service role / SQL.
-- **Mejora:** igualar a `shift_notes` (solo service role) y exponer solo API con sesión TPV.
+- API `/api/time-logs` exige sesión TPV.
+- SQL opcional `013_time_logs_service_role.sql`: igualar a `shift_notes` (REVOKE anon). Requiere service role en Vercel.
 
 ### 4.4 Storage `menu_images`
 
@@ -161,12 +158,12 @@ Purge diario (`ops-daily-purge`) y crons deben exigir `CRON_SECRET` / mecanismo 
 
 | ID | Riesgo | Severidad | Estado |
 |----|--------|-----------|--------|
-| R1 | RLS `ops_kv` permisivo + key en cliente | Crítica (diseño) | Documentado; endurecer en cambio dedicado |
-| R2 | PIN reservas hardcodeado en bundle | Alta | Documentado; mover a env |
-| R3 | Fallbacks PIN hub/create en código servidor | Media | Preferir solo env |
-| R4 | Sin rate-limit PIN | Media | Pendiente |
-| R5 | `time_logs` escribible con anon | Media | Alinear a service role |
-| R6 | CORS amplio en APIs mutables | Baja–Media | Revisar por ruta |
+| R1 | RLS `ops_kv` permisivo + key en cliente | Crítica (diseño) | SQL `012` listo; **aplicar a mano** tras verificar service role |
+| R2 | PIN reservas en bundle | Alta | `VITE_STAFF_PIN` + sin eco en UI; fallback `0912` |
+| R3 | Fallbacks PIN hub/create | Media | Env preferente; fallback para no tumbar prod |
+| R4 | Rate-limit PIN | Media | **Hecho** (`_pinRateLimit`, 80/15 min) |
+| R5 | `time_logs` anon | Media | SQL `013` listo (manual) |
+| R6 | CORS amplio | Baja–Media | Allowlist en auth / fichaje / notas / purge |
 | R7 | Filtrado accidental de `.env` | Mitigado | `.gitignore` + revisión PR |
 
 **Este documento no cambia producción.** Cualquier endurecimiento de RLS o rotación de PIN debe hacerse en un PR acotado, fuera de horario de servicio, con prueba de sync TPV↔KDS.

@@ -7,8 +7,6 @@ const { getJson, setJson, updateJson, hasSupabase } = require('./_opsStore')
 const AUDIT_KEY = 'tpv_audit'
 const MAX_LOGINS = 200
 const MAX_EVENTS = 500
-/** @deprecated el admin real es el PIN de Lore/Sebas en tpv_users. */
-const ADMIN_PIN = '2908'
 
 function emptyStore() {
   return {
@@ -188,7 +186,6 @@ module.exports = {
   AUDIT_KEY,
   MAX_LOGINS,
   MAX_EVENTS,
-  ADMIN_PIN,
   appendLogin,
   appendEvent,
   appendEventsBatch,
