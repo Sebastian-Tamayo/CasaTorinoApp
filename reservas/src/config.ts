@@ -14,16 +14,25 @@ export const BUSINESS = {
  */
 export const ONLINE_API_BASE = '/api/reservas'
 
-/** 4 personas del equipo. PIN interno (mismo que hub Gestión interna). */
-export const STAFF = [
-  { id: 'lorena', name: 'Lorena', pin: '0912' },
-  { id: 'yuli', name: 'Yuli', pin: '0912' },
-  { id: 'dayana', name: 'Dayana', pin: '0912' },
-  { id: 'claribel', name: 'Claribel', pin: '0912' },
-] as const
+/**
+ * PIN común del personal de reservas (alineado con hub interno).
+ * Override build: VITE_STAFF_PIN en Vercel (proyecto reservas).
+ */
+export const STAFF_PIN =
+  String(
+    (typeof import.meta !== 'undefined' &&
+      import.meta.env &&
+      import.meta.env.VITE_STAFF_PIN) ||
+      '0912',
+  ).trim() || '0912'
 
-/** PIN común del personal de reservas (alineado con HUB_ACCESS_PIN / interno). */
-export const STAFF_PIN = '0912' as const
+/** 4 personas del equipo. PIN compartido = STAFF_PIN. */
+export const STAFF = [
+  { id: 'lorena', name: 'Lorena', pin: STAFF_PIN },
+  { id: 'yuli', name: 'Yuli', pin: STAFF_PIN },
+  { id: 'dayana', name: 'Dayana', pin: STAFF_PIN },
+  { id: 'claribel', name: 'Claribel', pin: STAFF_PIN },
+] as const
 
 /** Gestión interna (hub del personal en la web). */
 export const INTERNO_URL = 'https://casa-torino-web.vercel.app/interno.html' as const

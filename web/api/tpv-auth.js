@@ -47,6 +47,8 @@ const {
 const { appendLogin, getAudit } = require('./_tpvAudit')
 const handleQzSign = require('./_qzSign')
 const { opsDayId } = require('./_opsDay')
+const { checkPinRateLimit, prunePinRateLimits } = require('./_pinRateLimit')
+const { applyRestrictedCors } = require('./_corsOrigin')
 
 /**
  * @param {{ renew?: boolean }} [opts]
@@ -117,13 +119,24 @@ function wantsQzSign(req) {
   return /qz-sign/i.test(url) || /[?&]__mod=qz-sign\b/i.test(url)
 }
 
-function cors(res) {
+function cors(req, res) {
   applySecurityHeaders(res)
-  res.setHeader('Access-Control-Allow-Origin', res.req?.headers?.origin || '*')
-  res.setHeader('Access-Control-Allow-Credentials', 'true')
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS')
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Cache-Control')
+  applyRestrictedCors(req, res, 'GET,POST,DELETE,OPTIONS')
   res.setHeader('Cache-Control', 'no-store')
+}
+
+/** Tope holgado: Wi‑Fi del local comparte IP (varios móviles). */
+function pinRateLimited(req, res) {
+  prunePinRateLimits()
+  const lim = checkPinRateLimit(req, { max: 80, windowMs: 15 * 60 * 1000 })
+  if (lim.ok) return false
+  res.setHeader('Retry-After', String(lim.retryAfterSec))
+  json(res, 429, {
+    ok: false,
+    error: 'Demasiados intentos de PIN. Espera un momento.',
+    retryAfterSec: lim.retryAfterSec,
+  })
+  return true
 }
 
 function parseBody(req) {
@@ -158,7 +171,7 @@ module.exports = async function handler(req, res) {
   if (wantsQzSign(req)) return handleQzSign(req, res)
 
   res.req = req
-  cors(res)
+  cors(req, res)
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     return res.end()
@@ -253,6 +266,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'setPin') {
+        if (pinRateLimited(req, res)) return
         const userId = String(body.userId || '').trim()
         const pin = String(body.pin || '').trim()
         const pin2 = String(body.pinConfirm || body.pin2 || pin).trim()
@@ -290,6 +304,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'clearPin') {
+        if (pinRateLimited(req, res)) return
         try {
           const user = await clearUserPin(body.userId, body.adminPin)
           auditLoginSafe('clear_pin', user, 'reset a primer acceso')
@@ -302,6 +317,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'createUser') {
+        if (pinRateLimited(req, res)) return
         try {
           const user = await createUser(
             body.name,
@@ -332,6 +348,7 @@ module.exports = async function handler(req, res) {
         if (!hasTpvSession(req)) {
           return json(res, 401, { ok: false, error: 'unauthorized' })
         }
+        if (pinRateLimited(req, res)) return
         const from = getSessionUser(req)
         const userId = String(body.userId || '').trim()
         const pin = String(body.pin || '').trim()
@@ -359,6 +376,7 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'getAudit') {
+        if (pinRateLimited(req, res)) return
         if (!(await adminPinOk(body.adminPin || body.pin))) {
           return json(res, 401, { ok: false, error: 'PIN incorrecto' })
         }
@@ -378,6 +396,7 @@ module.exports = async function handler(req, res) {
       if (!pin) {
         return json(res, 401, { ok: false, error: 'PIN incorrecto' })
       }
+      if (pinRateLimited(req, res)) return
       const wantUserId = String(body.userId || '').trim()
       const user = wantUserId
         ? await authenticateUserPin(wantUserId, pin)

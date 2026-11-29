@@ -18,13 +18,22 @@ const JORNADA_KEY = 'jornada'
  * (invalida cookies; NO toca mesas/jornada/cocina).
  */
 const USERS_STORE_VERSION = 8
-/** PIN admin para «Nuevo usuario» / monitor (confirmación). No es el PIN de login. */
-const CREATE_USER_PIN = '2908'
+/**
+ * PIN admin para «Nuevo usuario» / monitor / Total día (confirmación).
+ * Preferir CREATE_USER_PIN o CARTA_EDIT_PIN en Vercel; fallback 2908 para no tumbar prod.
+ */
+const CREATE_USER_PIN =
+  String(
+    process.env.CREATE_USER_PIN || process.env.CARTA_EDIT_PIN || '2908',
+  ).trim() || '2908'
 /**
  * PIN compartido del hub (Gestión interna / cocina) — independiente del primer acceso TPV.
- * Override opcional: INTERNO_PIN o TPV_PIN en Vercel.
+ * Preferir INTERNO_PIN o HUB_ACCESS_PIN en Vercel; fallback 0912.
  */
-const HUB_ACCESS_PIN = '0912'
+const HUB_ACCESS_PIN =
+  String(
+    process.env.INTERNO_PIN || process.env.HUB_ACCESS_PIN || '0912',
+  ).trim() || '0912'
 /**
  * Acceso a cualquier hora (sin jornada / tras fin), una vez tengan PIN:
  * caja física + Lore + Sebas.

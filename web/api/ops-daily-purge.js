@@ -29,6 +29,7 @@ const {
   madridParts,
 } = require('./_informeReports')
 const handleOpsHealth = require('./_opsHealth')
+const { applyRestrictedCors } = require('./_corsOrigin')
 
 function wantsOpsHealth(req) {
   const q = req.query || {}
@@ -40,13 +41,8 @@ function wantsOpsHealth(req) {
 const SYNC_KEY = process.env.TPV_SYNC_KEY || ''
 const CRON_SECRET = process.env.CRON_SECRET || SYNC_KEY || ''
 
-function cors(res) {
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-Tpv-Key, Cache-Control',
-  )
+function cors(req, res) {
+  applyRestrictedCors(req, res, 'GET,POST,OPTIONS')
   res.setHeader('Cache-Control', 'no-store')
 }
 
@@ -169,7 +165,7 @@ module.exports = async function handler(req, res) {
   // Health es público (sin auth de cron/sesión)
   if (wantsOpsHealth(req)) return handleOpsHealth(req, res)
 
-  cors(res)
+  cors(req, res)
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     return res.end()

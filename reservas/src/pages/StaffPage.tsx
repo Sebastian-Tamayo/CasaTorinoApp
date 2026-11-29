@@ -268,7 +268,7 @@ export function StaffPage() {
                 inputMode="numeric"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="0912"
+                placeholder="PIN (4 dígitos)"
                 autoComplete="current-password"
                 required
               />
@@ -278,7 +278,7 @@ export function StaffPage() {
             </button>
           </form>
           <p className="muted small" style={{ marginTop: '0.75rem' }}>
-            PIN del personal: <b>0912</b>
+            Mismo PIN que Gestión interna (hub).
           </p>
         </div>
       </main>

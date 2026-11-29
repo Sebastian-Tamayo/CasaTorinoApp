@@ -15,6 +15,7 @@
  */
 const { applySecurityHeaders } = require('./_securityHeaders')
 const { hasTpvSession } = require('./_tpvSession')
+const { applyRestrictedCors } = require('./_corsOrigin')
 
 const SYNC_KEY = process.env.TPV_SYNC_KEY || ''
 const CATEGORIES = new Set(['proveedor', 'general'])
@@ -42,14 +43,9 @@ const SUPABASE_KEY = cleanToken(
     '',
 )
 
-function cors(res) {
+function cors(req, res) {
   applySecurityHeaders(res)
-  res.setHeader('Access-Control-Allow-Origin', '*')
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-Tpv-Key, Cache-Control',
-  )
+  applyRestrictedCors(req, res, 'GET,POST,OPTIONS')
   res.setHeader('Cache-Control', 'no-store')
 }
 
@@ -165,7 +161,7 @@ async function deleteNote(id) {
 }
 
 module.exports = async function handler(req, res) {
-  cors(res)
+  cors(req, res)
   if (req.method === 'OPTIONS') {
     res.statusCode = 204
     return res.end()
