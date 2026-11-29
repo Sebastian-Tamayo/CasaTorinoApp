@@ -63,7 +63,7 @@ Internet
 
 | Ubicación | Qué | Severidad | Mitigación recomendada |
 |-----------|-----|-----------|------------------------|
-| `reservas/src/config.ts` | PIN staff compartido en cliente | **Alta** | Mover a env / API; rotar PIN |
+| `reservas/src/config.ts` | PIN staff compartido `0912` (mismo hub interno) en cliente | **Alta** | Mover a env / API; no imprimir en UI |
 | `web/api/_tpvUsers.js` | `CREATE_USER_PIN` / `HUB_ACCESS_PIN` fallback | **Media** | Solo `process.env.*` sin fallback en código |
 | `web/api/_tpvAudit.js` | `ADMIN_PIN` legacy | **Media** | Eliminar; usar `adminPinOk` / env |
 | Clientes sync (`tpvSync.js`, etc.) | URL + publishable key Supabase | **Media\*** | Esperado para Realtime; endurecer RLS (ver §4) |
