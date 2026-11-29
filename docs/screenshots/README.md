@@ -1,16 +1,16 @@
 # Capturas de pantalla (portafolio)
 
-Coloca aquí capturas reales del sistema en producción (sin datos personales de clientes ni importes sensibles si no quieres exponerlos).
+Resoluciones: **desktop 1440×900** y **mobile 390×844**. PNG optimizados.
 
-| Carpeta | Contenido sugerido |
-|---------|-------------------|
-| `web/` | Hero landing, carta, reserva pública, parking |
-| `tpv/` | Gate PIN, plano de mesas, cuenta, cobro, ticket |
-| `kds/` | Monitor cocina con pedidos activos / Listo |
-| `reservas/` | Agenda staff del día |
-| `erp/` | Caja TPV, top ventas, fiscal |
-| `fichaje/` | Entrada/salida y resumen de horas |
+| Carpeta | Archivos | Origen / privacidad |
+|---------|----------|---------------------|
+| `web/` | `01-hero*`, `02-carta*` | Web pública (contenido de marca) |
+| `tpv/` | `01-plano*` | UI real en local + cuenta demo ficticia |
+| `kds/` | `01-monitor*` | Maqueta demo KDS (pedidos ficticios) |
+| `reservas/` | `01-agenda*` | App local + API mock (Ana Demo, etc.) |
+| `erp/` | `00-login*`, `01-caja*` | Login local + dashboard demo sin BD real |
+| `fichaje/` | `01-entrada*` | Maqueta demo (Persona Demo A/B/C) |
 
-Convención de nombres: `01-hero.png`, `02-plano-mesas.png`, etc. (PNG o WebP, ≤ 1600 px de ancho).
+**Regla:** no hay teléfonos, NIFs ni nombres reales de clientes/empleados en estas capturas. Badge «DEMO · datos ficticios» en vistas internas.
 
-Los placeholders del `README.md` raíz apuntan a estas rutas.
+El script Playwright usado para generarlas vivió solo en `/tmp` y **no** forma parte del repo ni del deploy.

@@ -126,18 +126,21 @@ CasaTorinoApp/
 
 ---
 
-## Capturas (placeholders)
+## Capturas
 
-Añade PNG/WebP en `docs/screenshots/` (ver [`docs/screenshots/README.md`](./docs/screenshots/README.md)).
+Vistas de portafolio (desktop 1440×900). Internos con **datos ficticios** / demo — sin clientes, empleados ni importes reales de producción. También hay variantes `*-mobile.png` (390×844) en la misma carpeta.
 
-| Módulo | Placeholder |
-|--------|-------------|
-| Web / hero | ![Web](./docs/screenshots/web/01-hero.png) |
-| TPV plano | ![TPV](./docs/screenshots/tpv/01-plano.png) |
-| Cocina KDS | ![KDS](./docs/screenshots/kds/01-monitor.png) |
-| Reservas | ![Reservas](./docs/screenshots/reservas/01-agenda.png) |
-| ERP | ![ERP](./docs/screenshots/erp/01-caja.png) |
-| Fichaje | ![Fichaje](./docs/screenshots/fichaje/01-entrada.png) |
+| Módulo | Desktop | Mobile |
+|--------|---------|--------|
+| Web · hero | ![Hero](./docs/screenshots/web/01-hero.png) | ![Hero móvil](./docs/screenshots/web/01-hero-mobile.png) |
+| Web · carta | ![Carta](./docs/screenshots/web/02-carta.png) | ![Carta móvil](./docs/screenshots/web/02-carta-mobile.png) |
+| TPV · cuenta / mesas | ![TPV](./docs/screenshots/tpv/01-plano.png) | ![TPV móvil](./docs/screenshots/tpv/01-plano-mobile.png) |
+| Cocina · KDS | ![KDS](./docs/screenshots/kds/01-monitor.png) | ![KDS móvil](./docs/screenshots/kds/01-monitor-mobile.png) |
+| Reservas staff | ![Reservas](./docs/screenshots/reservas/01-agenda.png) | ![Reservas móvil](./docs/screenshots/reservas/01-agenda-mobile.png) |
+| ERP · caja (demo) | ![ERP](./docs/screenshots/erp/01-caja.png) | ![ERP móvil](./docs/screenshots/erp/01-caja-mobile.png) |
+| Fichaje | ![Fichaje](./docs/screenshots/fichaje/01-entrada.png) | ![Fichaje móvil](./docs/screenshots/fichaje/01-entrada-mobile.png) |
+
+Índice de archivos: [`docs/screenshots/README.md`](./docs/screenshots/README.md).
 
 ### Demo en vídeo (material existente)
 
