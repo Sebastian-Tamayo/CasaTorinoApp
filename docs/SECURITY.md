@@ -82,8 +82,16 @@ Internet
 - Clave/valor JSONB compartida por TPV, cocina, jornada, carta, reservas, cierres.
 - Migración (`006_ops_kv.sql`): **RLS habilitado** con política `FOR ALL TO anon, authenticated USING (true)` (estado histórico).
 - El navegador **escribe** `tpv` / `floor_plan` / alertas / audit a propósito (ahorro CPU Hobby). Cerrar anon por completo rompería sala.
-- **Mitigación acotada (manual en Supabase):** `web/supabase/012_ops_kv_key_scope.sql` — anon solo esas claves; `jornada`, `carta`, `tpv_users`, `cierres` quedan para `service_role`.
-- **Antes de ejecutar 012:** confirmar `SUPABASE_SERVICE_ROLE_KEY` en los 3 proyectos Vercel.
+- **Mitigación acotada (manual en Supabase):** `web/supabase/012_ops_kv_key_scope.sql`
+  - anon **FOR ALL:** `tpv`, `kitchen`, `floor_plan`, `tpvReservaAlerts`, `tpv_audit`
+  - anon **FOR SELECT:** `reservas` (Realtime staff; escritura solo API)
+  - `jornada`, `carta`, `tpv_users`, `cierres`, `fiscal`, … → solo `service_role`
+- **Checklist antes de ejecutar 012 (no saltar):**
+  1. Vercel (`casa-torino-web`, `reservas-casatorino`, `casa-torino-app`): `SUPABASE_SERVICE_ROLE_KEY` presente.
+  2. `GET /api/ops-health` → `"keyRole":"service_role"` y `"rls012Ready":true`.
+  3. `GET` reservas `/api/reservas-health` → mismo `keyRole`.
+  4. Pegar SQL `012` (+ opcional `013`) en Supabase → SQL Editor → Run.
+  5. Verificar con `node web/scripts/test-ops-kv-rls-probe.js` → `serverKeysLeakedToAnon: []`.
 
 ### 4.2 `shift_notes`
 

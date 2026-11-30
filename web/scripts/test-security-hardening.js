@@ -101,4 +101,50 @@ assert.strictEqual(users.HUB_ACCESS_PIN, '0912')
 assert.strictEqual(users.CREATE_USER_PIN, '2908')
 assert.ok(!require('../api/_tpvAudit').ADMIN_PIN)
 
+// getSupabaseKeyRole: JWT payload + prefijos sb_*
+{
+  const path = require('path')
+  const Module = require('module')
+  const storePath = path.join(__dirname, '../api/_opsStore.js')
+  function withKey(key, fn) {
+    const prev = {
+      SUPABASE_URL: process.env.SUPABASE_URL,
+      SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY,
+      SUPABASE_SECRET_KEY: process.env.SUPABASE_SECRET_KEY,
+      SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    }
+    process.env.SUPABASE_URL = 'https://example.supabase.co'
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+    delete process.env.SUPABASE_SECRET_KEY
+    delete process.env.SUPABASE_ANON_KEY
+    delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    process.env.SUPABASE_SERVICE_ROLE_KEY = key
+    delete require.cache[require.resolve(storePath)]
+    try {
+      fn(require(storePath))
+    } finally {
+      for (const [k, v] of Object.entries(prev)) {
+        if (v === undefined) delete process.env[k]
+        else process.env[k] = v
+      }
+      delete require.cache[require.resolve(storePath)]
+    }
+  }
+  const enc = (obj) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url')
+  withKey(`hdr.${enc({ role: 'service_role' })}.sig`, (m) => {
+    assert.strictEqual(m.getSupabaseKeyRole(), 'service_role')
+  })
+  withKey(`hdr.${enc({ role: 'anon' })}.sig`, (m) => {
+    assert.strictEqual(m.getSupabaseKeyRole(), 'anon')
+  })
+  withKey('sb_secret_test', (m) => {
+    assert.strictEqual(m.getSupabaseKeyRole(), 'service_role')
+  })
+  withKey('sb_publishable_test', (m) => {
+    assert.strictEqual(m.getSupabaseKeyRole(), 'anon')
+  })
+}
+
 console.log('OK test-security-hardening')

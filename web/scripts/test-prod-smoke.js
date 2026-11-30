@@ -418,6 +418,17 @@ try {
   assert.ok(auth.includes('applyRestrictedCors'))
   assert.ok(fs.existsSync(path.join(root, 'supabase/012_ops_kv_key_scope.sql')))
   assert.ok(fs.existsSync(path.join(root, 'supabase/013_time_logs_service_role.sql')))
+  const sql012 = fs.readFileSync(
+    path.join(root, 'supabase/012_ops_kv_key_scope.sql'),
+    'utf8',
+  )
+  assert.ok(sql012.includes("ops_kv_anon_reservas_read"), '012 SELECT reservas')
+  assert.ok(sql012.includes("key = 'reservas'"))
+  const opsStore = fs.readFileSync(path.join(root, 'api/_opsStore.js'), 'utf8')
+  assert.ok(opsStore.includes('getSupabaseKeyRole'))
+  const opsHealth = fs.readFileSync(path.join(root, 'api/_opsHealth.js'), 'utf8')
+  assert.ok(opsHealth.includes('rls012Ready'))
+  assert.ok(opsHealth.includes('keyRole'))
   const audit = fs.readFileSync(path.join(root, 'api/_tpvAudit.js'), 'utf8')
   assert.ok(!audit.includes("ADMIN_PIN = '2908'"))
   assert.ok(users.includes('USERS_STORE_VERSION'))
