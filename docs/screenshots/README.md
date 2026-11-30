@@ -5,7 +5,8 @@ Resoluciones: **desktop 1440×900** y **mobile 390×844**. PNG optimizados.
 | Carpeta | Archivos | Origen / privacidad |
 |---------|----------|---------------------|
 | `web/` | `01-hero*`, `02-carta*` | Web pública (contenido de marca) |
-| `tpv/` | `01-plano*` | UI real en local + cuenta demo ficticia |
+| `tpv/` | `01-plano*` | Cuenta / barra TPV (demo ficticia) |
+| `tpv/` | `02-plano-sala*` | **Plano de mesas** (zonas + camarera + total; datos ficticios) |
 | `kds/` | `01-monitor*` | Maqueta demo KDS (pedidos ficticios) |
 | `reservas/` | `01-agenda*` | App local + API mock (Ana Demo, etc.) |
 | `erp/` | `00-login*`, `01-caja*` | Login local + dashboard demo sin BD real |
