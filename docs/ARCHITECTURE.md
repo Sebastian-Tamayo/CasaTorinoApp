@@ -105,6 +105,16 @@ sequenceDiagram
 
 Archivos clave: `web/tpv.html`, `web/tpvSync.js`, `web/api/tpv-sync.js`, `web/api/_tpvMerge.js`, `web/api/tpv-jornada.js`.
 
+### 3.1 Plano de mesas (asignación de camarera)
+
+Layout fijo del local (Entrada · Terraza · Barra · Reservas) en `web/planoMesas.js` + modal en `tpv.html`.
+
+- Verde = libre · Rojo = ocupada → muestra **camarera** + **total** de la cuenta.
+- Persistencia: `ops_kv.floor_plan` (waiters + layout); carritos siguen en `ops_kv.tpv`.
+- Lectura/escritura directa PostgREST + Realtime (ahorro CPU Hobby); fallback poll.
+- Modos: TPV central (caja) vs móvil camarera; aviso si la mesa es de un compañero.
+- Captura portafolio: `docs/screenshots/tpv/02-plano-sala*`.
+
 ---
 
 ## 4. Flujo crítico — Envío a cocina (KDS)

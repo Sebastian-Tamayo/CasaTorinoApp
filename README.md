@@ -116,6 +116,7 @@ CasaTorinoApp/
 
 ## Qué incluye
 
+- **Plano de mesas** interactivo (layout real del local): verde/rojo, camarera asignada + total; sync multi-móvil  
 - **TPV** por mesa (móvil + PC), cobro parcial/mixto, cupo menús del día, notas de turno, alerta reserva web  
 - **KDS** solo comida; menús 1 o 2 tiempos; PWA  
 - **Carta única** web ↔ TPV (edición con PIN)  
@@ -126,15 +127,32 @@ CasaTorinoApp/
 
 ---
 
+## Destacado · Plano de sala (TPV)
+
+Pieza clave del sistema: el **plano interactivo** replica Entrada · Terraza · Barra · zona Reservas. En servicio, cada mesa ocupada muestra **quién atiende** y el **importe**, con sync entre caja y móviles de camarera (Supabase `ops_kv` / Realtime).
+
+<p align="center">
+  <img src="./docs/screenshots/tpv/02-plano-sala-desktop.png" alt="Plano de mesas Casa Torino — camareras y totales por mesa (demo)" width="920" />
+</p>
+
+<p align="center"><em>Demo con datos ficticios · verde = libre · rojo = ocupada (camarera + total)</em></p>
+
+| Desktop | Mobile |
+|---------|--------|
+| ![Plano desktop](./docs/screenshots/tpv/02-plano-sala-desktop.png) | ![Plano móvil](./docs/screenshots/tpv/02-plano-sala-mobile.png) |
+
+---
+
 ## Capturas
 
 Vistas de portafolio (desktop 1440×900). Internos con **datos ficticios** / demo — sin clientes, empleados ni importes reales de producción. También hay variantes `*-mobile.png` (390×844) en la misma carpeta.
 
 | Módulo | Desktop | Mobile |
 |--------|---------|--------|
+| **TPV · plano de sala** | ![Plano](./docs/screenshots/tpv/02-plano-sala.png) | ![Plano móvil](./docs/screenshots/tpv/02-plano-sala-mobile.png) |
 | Web · hero | ![Hero](./docs/screenshots/web/01-hero.png) | ![Hero móvil](./docs/screenshots/web/01-hero-mobile.png) |
 | Web · carta | ![Carta](./docs/screenshots/web/02-carta.png) | ![Carta móvil](./docs/screenshots/web/02-carta-mobile.png) |
-| TPV · cuenta / mesas | ![TPV](./docs/screenshots/tpv/01-plano.png) | ![TPV móvil](./docs/screenshots/tpv/01-plano-mobile.png) |
+| TPV · cuenta | ![TPV](./docs/screenshots/tpv/01-plano.png) | ![TPV móvil](./docs/screenshots/tpv/01-plano-mobile.png) |
 | Cocina · KDS | ![KDS](./docs/screenshots/kds/01-monitor.png) | ![KDS móvil](./docs/screenshots/kds/01-monitor-mobile.png) |
 | Reservas staff | ![Reservas](./docs/screenshots/reservas/01-agenda.png) | ![Reservas móvil](./docs/screenshots/reservas/01-agenda-mobile.png) |
 | ERP · caja (demo) | ![ERP](./docs/screenshots/erp/01-caja.png) | ![ERP móvil](./docs/screenshots/erp/01-caja-mobile.png) |
