@@ -61,6 +61,39 @@ function assertConfig() {
   }
 }
 
+/**
+ * Rol efectivo de la key (sin exponer secreto). Antes de SQL 012 → service_role.
+ * @returns {'service_role'|'anon'|'authenticated'|'unknown'|'none'}
+ */
+export function getSupabaseKeyRole() {
+  if (!SUPABASE_KEY) return 'none'
+  const k = SUPABASE_KEY
+  if (k.startsWith('sb_secret_') || k.startsWith('sb_service_')) {
+    return 'service_role'
+  }
+  if (k.startsWith('sb_publishable_')) return 'anon'
+  const parts = k.split('.')
+  if (parts.length >= 2) {
+    try {
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+      const pad = b64.length % 4 === 0 ? '' : '='.repeat(4 - (b64.length % 4))
+      const json = Buffer.from(b64 + pad, 'base64').toString('utf8')
+      const payload = JSON.parse(json)
+      const role = String(payload.role || '').trim()
+      if (
+        role === 'service_role' ||
+        role === 'anon' ||
+        role === 'authenticated'
+      ) {
+        return role
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return 'unknown'
+}
+
 function restHeaders(extra = {}) {
   return {
     apikey: SUPABASE_KEY,

@@ -33,6 +33,41 @@ export function hasOpsKvConfig(): boolean {
   return Boolean(url && key);
 }
 
+/** Rol de la key de servidor (sin exponer secreto). Antes de SQL 012 → service_role. */
+export function getOpsKvKeyRole():
+  | "service_role"
+  | "anon"
+  | "authenticated"
+  | "unknown"
+  | "none" {
+  const { key } = supabaseConfig();
+  if (!key) return "none";
+  if (key.startsWith("sb_secret_") || key.startsWith("sb_service_")) {
+    return "service_role";
+  }
+  if (key.startsWith("sb_publishable_")) return "anon";
+  const parts = key.split(".");
+  if (parts.length >= 2) {
+    try {
+      const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+      const json = Buffer.from(b64 + pad, "base64").toString("utf8");
+      const payload = JSON.parse(json) as { role?: string };
+      const role = String(payload.role || "").trim();
+      if (
+        role === "service_role" ||
+        role === "anon" ||
+        role === "authenticated"
+      ) {
+        return role;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+  return "unknown";
+}
+
 /** Lee el JSON de una clave ops_kv. null si no existe. */
 export async function getOpsKvJson<T = unknown>(
   key: string,

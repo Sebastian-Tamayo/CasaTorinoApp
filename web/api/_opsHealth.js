@@ -9,7 +9,12 @@
  * ?informeCatchup=1 → si es lunes, intenta enviar (idempotente)
  * ?informeCatchup=1&force=1 → reenvía aunque ya estuviera marcado
  */
-const { getJson, getBackend, hasSupabase } = require('./_opsStore')
+const {
+  getJson,
+  getBackend,
+  hasSupabase,
+  getSupabaseKeyRole,
+} = require('./_opsStore')
 const { applySecurityHeaders } = require('./_securityHeaders')
 const {
   getInformeStatus,
@@ -43,12 +48,21 @@ module.exports = async function handler(req, res) {
     url.searchParams.get('force') === '1' ||
     String(req.query?.force || '') === '1'
 
+  const keyRole =
+    typeof getSupabaseKeyRole === 'function' ? getSupabaseKeyRole() : 'unknown'
   const report = {
     ok: true,
     ts: new Date().toISOString(),
     backend: typeof getBackend === 'function' ? getBackend() : 'unknown',
     supabase: typeof hasSupabase === 'function' ? hasSupabase() : false,
+    /** service_role obligatorio antes de SQL 012; nunca incluye el secreto */
+    keyRole,
+    rls012Ready: keyRole === 'service_role',
     keys: {},
+  }
+  if (keyRole !== 'service_role') {
+    report.rls012Blocker =
+      'Añade SUPABASE_SERVICE_ROLE_KEY en Vercel (web/reservas/erp) antes de ejecutar SQL 012.'
   }
 
   try {
