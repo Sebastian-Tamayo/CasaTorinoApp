@@ -160,16 +160,16 @@ Vistas de portafolio (desktop 1440×900). Internos con **datos ficticios** / dem
 
 Índice de archivos: [`docs/screenshots/README.md`](./docs/screenshots/README.md).
 
-### Demo en vídeo (material existente)
+### Demo en vídeo (previews GIF)
 
-Grabaciones reales del local — en GitHub suelen ofrecerse como descarga:
+GitHub **no previsualiza** MP4/MOV grandes en el README. Aquí van **GIF ligeros** (&lt; 1,5&nbsp;MB) listos para ver en la página:
 
-| | |
-|--|--|
-| TPV físico | [MP4](./docs/media/Tpv/TPV%20Fisico%20%28demostracion%20en%20directo%20en%20restaurante%20-%20descarga%29.MP4) |
-| TPV camarera | [MOV](./docs/media/Tpv/tpv%20camarera%20%28demostracion%20en%20directo%20en%20restaurante%20-%20descarga%29.mov) |
-| KDS | [MOV](./docs/media/KDS/cocina%20%28demostracion%20en%20directo%20en%20restaurante%20-%20descarga%29.mov) |
-| ERP GIF | ![ERP](./docs/media/erp/demo-video.gif) |
+| Módulo | Preview |
+|--------|---------|
+| TPV físico | ![TPV físico](./docs/media/demos/tpv-fisico.gif) |
+| TPV camarera | ![TPV camarera](./docs/media/demos/tpv-camarera.gif) |
+| Cocina · KDS | ![KDS](./docs/media/demos/kds-cocina.gif) |
+| ERP | ![ERP](./docs/media/demos/erp.gif) |
 
 ---
 
