@@ -1464,9 +1464,6 @@
     .jornada-actions .btn-j.start { border-color: rgba(52,211,153,.45); color: #86efac; }
     .jornada-actions .btn-j.total { border-color: rgba(245,197,24,.45); color: var(--gold); }
     .jornada-actions .btn-j.end { border-color: rgba(251,113,133,.45); color: #fda4af; }
-    .jornada-actions .btn-j.fiscal {
-      border-color: rgba(245,197,24,.45); color: #fde68a;
-    }
     .jornada-actions .btn-j.edit-carta {
       border-color: rgba(167,139,250,.5); color: #c4b5fd;
     }
@@ -3156,7 +3153,6 @@
         <button class="btn-j start" id="btnJornadaStart" type="button" title="Inicio de jornada"><i class="fa-solid fa-play"></i> Inicio</button>
         <button class="btn-j total" id="btnJornadaTotal" type="button" title="Total día · se actualiza al poner el PIN"><i class="fa-solid fa-chart-column"></i> Total día</button>
         <button class="btn-j end" id="btnJornadaEnd" type="button" disabled title="Fin de sesión"><i class="fa-solid fa-flag-checkered"></i> Fin</button>
-        <button class="btn-j fiscal" id="btnFiscal" type="button" title="NIF y datos del local para facturas"><i class="fa-solid fa-building-columns"></i> Datos fiscales</button>
         <button class="btn-j edit-carta" id="btnEditarCarta" type="button" title="Editar carta"><i class="fa-solid fa-pen-to-square"></i> Carta</button>
         <button class="btn-j menu-cupo" id="btnMenuCupo" type="button" title="Cupo de menús del día">
           <i class="fa-solid fa-bowl-food"></i> Menús
@@ -3764,7 +3760,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-11-30-notas-ux'
+      const TPV_CLIENT_VERSION = '2026-11-30-sin-fiscal-btn'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -8585,9 +8581,6 @@
       })
       $('facturaConfirm')?.addEventListener('click', () => {
         confirmFacturaPrint()
-      })
-      $('btnFiscal')?.addEventListener('click', () => {
-        ensureFiscalConfigured(true)
       })
       $('fiscalCancel')?.addEventListener('click', () => {
         closeFiscalModal()
