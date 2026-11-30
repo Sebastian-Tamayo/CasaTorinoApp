@@ -9,7 +9,7 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-11-30-notas-ux'
+const required = '2026-11-30-sin-fiscal-btn'
 const message =
   'Actualiza — nueva reserva en TPV con reloj / hora libre'
 
