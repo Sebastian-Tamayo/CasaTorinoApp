@@ -20,10 +20,21 @@ export type TopProducto = {
   total: number;
 };
 
+/** Ranking de ocupación: tickets cobrados por mesa (misma fuente que productos). */
+export type TopMesa = {
+  /** Clave estable (`12` o `sin-mesa`) */
+  id: string;
+  /** Etiqueta UI */
+  label: string;
+  tickets: number;
+  total: number;
+};
+
 export type TopVentasResult = {
   periodo: TopPeriodo;
   label: string;
   products: TopProducto[];
+  mesas: TopMesa[];
   tickets: number;
   total: number;
   fromOpenJornada: boolean;
@@ -31,6 +42,84 @@ export type TopVentasResult = {
 };
 
 type Agg = Map<string, TopProducto>;
+type MesaAgg = Map<string, TopMesa>;
+
+function mesaLabel(mesaRaw: string | undefined | null): { id: string; label: string } {
+  const mesa = String(mesaRaw || "").trim();
+  if (!mesa || mesa === "sin-mesa") {
+    return { id: "sin-mesa", label: "Sin mesa" };
+  }
+  return { id: mesa, label: `Mesa ${mesa}` };
+}
+
+function mergeMesaTicket(
+  map: MesaAgg,
+  mesaRaw: string | undefined | null,
+  saleTotal: number,
+  tickets = 1,
+) {
+  const n = Math.max(0, Math.floor(Number(tickets) || 0));
+  if (!(n > 0)) return;
+  const { id, label } = mesaLabel(mesaRaw);
+  const total = round2(Number(saleTotal) || 0);
+  const prev = map.get(id);
+  if (prev) {
+    prev.tickets += n;
+    prev.total = round2(prev.total + total);
+  } else {
+    map.set(id, { id, label, tickets: n, total });
+  }
+}
+
+function mergeByMesaRows(
+  map: MesaAgg,
+  rows?:
+    | {
+        mesa?: string;
+        tickets?: number;
+        total?: number;
+      }[]
+    | null,
+) {
+  if (!Array.isArray(rows)) return;
+  for (const row of rows) {
+    if (!row) continue;
+    mergeMesaTicket(map, row.mesa, Number(row.total) || 0, Number(row.tickets) || 0);
+  }
+}
+
+function mergeJornadaSalesByMesa(
+  map: MesaAgg,
+  sales: JornadaSale[] | undefined,
+  dayKeySet: Set<string>,
+) {
+  if (!Array.isArray(sales)) return;
+  for (const sale of sales) {
+    const at = Number(sale?.at) || 0;
+    if (!at || !dayKeySet.has(madridDayKey(at))) continue;
+    mergeMesaTicket(map, sale.mesa, Number(sale.total) || 0, 1);
+  }
+}
+
+function mergeCierreMesas(map: MesaAgg, cierre: CierreItem) {
+  if (Array.isArray(cierre.totals?.byMesa) && cierre.totals!.byMesa!.length > 0) {
+    mergeByMesaRows(map, cierre.totals!.byMesa);
+    return;
+  }
+  // Fallback: tickets archivados completos
+  if (Array.isArray(cierre.sales) && cierre.sales.length > 0) {
+    for (const sale of cierre.sales) {
+      mergeMesaTicket(map, sale?.mesa, Number(sale?.total) || 0, 1);
+    }
+    return;
+  }
+  // Último recurso (incompleto): preview
+  if (Array.isArray(cierre.salesPreview) && cierre.salesPreview.length > 0) {
+    for (const sale of cierre.salesPreview) {
+      mergeMesaTicket(map, sale?.mesa, Number(sale?.total) || 0, 1);
+    }
+  }
+}
 
 function madridParts(ts: number | Date = Date.now()) {
   const d = ts instanceof Date ? ts : new Date(ts);
@@ -270,6 +359,7 @@ export async function loadTopVentas(
   const todayKey = madridDayKey(now);
   const monthKeys = monthKeysForDayKeys(dayKeys);
   const map: Agg = new Map();
+  const mesaMap: MesaAgg = new Map();
 
   const [cierres, jornada] = await Promise.all([
     fetchCierresForMonths(monthKeys),
@@ -288,6 +378,7 @@ export async function loadTopVentas(
       fromOpenJornada = open;
       tickets = mergeJornadaSales(map, jornada!.sales, dayKeySet);
       total = moneyFromSales(jornada!.sales, dayKeySet).total;
+      mergeJornadaSalesByMesa(mesaMap, jornada!.sales, dayKeySet);
 
       // Si por TZ no entró ninguna línea pero hay byProduct, usar byProduct
       if (map.size === 0 && jornada?.totals?.byProduct?.length) {
@@ -296,11 +387,15 @@ export async function loadTopVentas(
         total = round2(Number(jornada.totals.total) || 0);
         fromOpenJornada = open;
       }
+      if (mesaMap.size === 0 && jornada?.totals?.byMesa?.length) {
+        mergeByMesaRows(mesaMap, jornada.totals.byMesa);
+      }
     } else {
       // Sin jornada activa: historial de cierres de hoy
       for (const c of cierres) {
         if (c.dayKey !== todayKey) continue;
         mergeByProduct(map, c.totals?.byProduct);
+        mergeCierreMesas(mesaMap, c);
       }
       const closed = ticketsTotalFromCierres(
         cierres.filter((c) => c.dayKey === todayKey),
@@ -314,6 +409,7 @@ export async function loadTopVentas(
     for (const c of cierres) {
       if (!dayKeySet.has(c.dayKey)) continue;
       mergeByProduct(map, c.totals?.byProduct);
+      mergeCierreMesas(mesaMap, c);
     }
     const closed = ticketsTotalFromCierres(cierres, dayKeySet);
     tickets = closed.tickets;
@@ -323,13 +419,18 @@ export async function loadTopVentas(
     if (open && Array.isArray(jornada?.sales)) {
       fromOpenJornada = true;
       const before = map.size;
+      const beforeMesas = mesaMap.size;
       const t = mergeJornadaSales(map, jornada!.sales, dayKeySet);
       const m = moneyFromSales(jornada!.sales, dayKeySet);
+      mergeJornadaSalesByMesa(mesaMap, jornada!.sales, dayKeySet);
       tickets += m.tickets;
       total = round2(total + m.total);
       if (map.size === before && jornada?.totals?.byProduct?.length) {
         // fallback
         mergeByProduct(map, jornada.totals.byProduct);
+      }
+      if (mesaMap.size === beforeMesas && jornada?.totals?.byMesa?.length) {
+        mergeByMesaRows(mesaMap, jornada.totals.byMesa);
       }
       void t;
     }
@@ -346,10 +447,22 @@ export async function loadTopVentas(
       return b.total - a.total;
     });
 
+  const mesas = [...mesaMap.values()]
+    .map((row) => ({
+      ...row,
+      tickets: Math.max(0, Math.floor(Number(row.tickets) || 0)),
+      total: round2(row.total),
+    }))
+    .sort((a, b) => {
+      if (b.tickets !== a.tickets) return b.tickets - a.tickets;
+      return b.total - a.total;
+    });
+
   return {
     periodo,
     label,
     products,
+    mesas,
     tickets,
     total: round2(total),
     fromOpenJornada,

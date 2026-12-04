@@ -6,6 +6,7 @@ import {
   loadTopVentas,
   type TopPeriodo,
   type TopProducto,
+  type TopMesa,
 } from "@/lib/top-ventas";
 import { descargarInformeTopVentas } from "@/lib/descargar-informe";
 import { round2 } from "@/lib/fiscal";
@@ -39,6 +40,7 @@ type Props = {
 export function TopVentasView({ showPageHeader = false }: Props) {
   const [topPeriodo, setTopPeriodo] = useState<TopPeriodo>("hoy");
   const [topProducts, setTopProducts] = useState<TopProducto[]>([]);
+  const [topMesas, setTopMesas] = useState<TopMesa[]>([]);
   const [topLabel, setTopLabel] = useState("Hoy");
   const [topTickets, setTopTickets] = useState(0);
   const [topTotal, setTopTotal] = useState(0);
@@ -55,6 +57,7 @@ export function TopVentasView({ showPageHeader = false }: Props) {
         const data = await loadTopVentas(topPeriodo);
         if (cancelled) return;
         setTopProducts(data.products || []);
+        setTopMesas(Array.isArray(data.mesas) ? data.mesas : []);
         setTopLabel(data.label);
         setTopTickets(data.tickets || 0);
         setTopTotal(round2(data.total || 0));
@@ -65,6 +68,7 @@ export function TopVentasView({ showPageHeader = false }: Props) {
             err instanceof Error ? err.message : "Error al cargar top ventas",
           );
           setTopProducts([]);
+          setTopMesas([]);
         }
       } finally {
         if (!cancelled) setTopLoading(false);
@@ -81,6 +85,7 @@ export function TopVentasView({ showPageHeader = false }: Props) {
       periodo: topPeriodo,
       label: topLabel,
       products: topProducts,
+      mesas: topMesas,
       tickets: topTickets,
       total: topTotal,
       fromOpenJornada: topOpenJornada,
@@ -158,7 +163,7 @@ export function TopVentasView({ showPageHeader = false }: Props) {
         Descargar informe · {topLabel}
       </button>
       <p className="text-center text-[11px] text-ink/45">
-        Excel (.xls) + vista para guardar PDF
+        Excel (.xls) + vista para guardar PDF · incluye mesas
       </p>
 
       {topLoading ? (
@@ -168,40 +173,93 @@ export function TopVentasView({ showPageHeader = false }: Props) {
           {topError}
         </p>
       ) : (
-        <article className="overflow-hidden rounded-tpv-lg bg-card shadow-tpv">
-          <div className="border-b border-ink/5 px-4 py-3 text-xs text-ink/50">
-            {topTickets} tickets · {formatImporte(topTotal)}
-          </div>
-          {topProducts.length === 0 ? (
-            <p className="px-4 py-6 text-center text-sm text-ink/50">
-              Sin ventas en este periodo.
+        <>
+          <article className="overflow-hidden rounded-tpv-lg bg-card shadow-tpv">
+            <div className="border-b border-ink/5 px-4 py-3 text-xs text-ink/50">
+              {topTickets} tickets · {formatImporte(topTotal)}
+            </div>
+            {topProducts.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-ink/50">
+                Sin ventas en este periodo.
+              </p>
+            ) : (
+              <ol className="divide-y divide-ink/5">
+                {topProducts.map((p, i) => (
+                  <li
+                    key={p.id}
+                    className="flex items-center gap-3 px-4 py-3 text-sm"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oro/15 text-xs font-extrabold text-oro">
+                      {i + 1}º
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-ink">
+                        {p.name}
+                      </span>
+                      <span className="block text-xs text-ink/50">
+                        {formatQty(p.qty)} uds
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-display text-base font-bold text-ink">
+                      {formatImporte(p.total)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </article>
+
+          <header className="mt-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-oro">
+              Ocupación
             </p>
-          ) : (
-            <ol className="divide-y divide-ink/5">
-              {topProducts.map((p, i) => (
-                <li
-                  key={p.id}
-                  className="flex items-center gap-3 px-4 py-3 text-sm"
-                >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oro/15 text-xs font-extrabold text-oro">
-                    {i + 1}º
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-bold text-ink">
-                      {p.name}
+            <h2 className="mt-1 font-display text-xl text-ink">
+              Mesas más usadas
+            </h2>
+            <p className="mt-1 text-sm text-ink/55">
+              Misma fuente y periodo · {topLabel}
+              {!topLoading && !topError
+                ? ` · ${topMesas.length} mesas con cobros`
+                : ""}
+            </p>
+          </header>
+
+          <article className="overflow-hidden rounded-tpv-lg bg-card shadow-tpv">
+            <div className="border-b border-ink/5 px-4 py-3 text-xs text-ink/50">
+              Ranking por nº de tickets cobrados (mesa que más se ocupa)
+            </div>
+            {topMesas.length === 0 ? (
+              <p className="px-4 py-6 text-center text-sm text-ink/50">
+                Sin cobros por mesa en este periodo.
+              </p>
+            ) : (
+              <ol className="divide-y divide-ink/5">
+                {topMesas.map((m, i) => (
+                  <li
+                    key={m.id}
+                    className="flex items-center gap-3 px-4 py-3 text-sm"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-oro/15 text-xs font-extrabold text-oro">
+                      {i + 1}º
                     </span>
-                    <span className="block text-xs text-ink/50">
-                      {formatQty(p.qty)} uds
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-bold text-ink">
+                        {m.label}
+                      </span>
+                      <span className="block text-xs text-ink/50">
+                        {m.tickets}{" "}
+                        {m.tickets === 1 ? "ticket" : "tickets"} cobrados
+                      </span>
                     </span>
-                  </span>
-                  <span className="shrink-0 font-display text-base font-bold text-ink">
-                    {formatImporte(p.total)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </article>
+                    <span className="shrink-0 font-display text-base font-bold text-ink">
+                      {formatImporte(m.total)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </article>
+        </>
       )}
     </section>
   );

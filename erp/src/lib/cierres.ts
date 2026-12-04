@@ -16,6 +16,13 @@ export type CierreItem = {
     };
     byCategory?: { id: string; name: string; qty: number; total: number }[];
     byProduct?: { id: string; name: string; qty: number; total: number }[];
+    byMesa?: {
+      mesa?: string;
+      tickets?: number;
+      total?: number;
+      waiterName?: string;
+      waiterNames?: string[];
+    }[];
     byPayment?: {
       efectivo?: { total?: number; tickets?: number };
       tarjeta?: { total?: number; tickets?: number };
@@ -23,6 +30,8 @@ export type CierreItem = {
     tipTotal?: number;
   };
   salesCount?: number;
+  /** Tickets completos archivados (incluye mesa) — fallback si falta totals.byMesa */
+  sales?: { id?: string; at?: number; mesa?: string; total?: number }[];
   salesPreview?: { id: string; at: number; mesa: string; total: number }[];
   /** Ocupación por hora (Europe/Madrid) al cerrar caja — informes email */
   activityByHour?: {
