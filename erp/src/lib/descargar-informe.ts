@@ -3,7 +3,7 @@
  * Sin dependencias: máxima compatibilidad móvil/escritorio.
  */
 import { round2 } from "@/lib/fiscal";
-import type { TopPeriodo, TopProducto } from "@/lib/top-ventas";
+import type { TopMesa, TopPeriodo, TopProducto } from "@/lib/top-ventas";
 import type { CierreItem } from "@/lib/cierres";
 
 function formatImporte(n: number) {
@@ -65,6 +65,7 @@ export type InformeTopVentasInput = {
   periodo: TopPeriodo;
   label: string;
   products: TopProducto[];
+  mesas?: TopMesa[];
   tickets: number;
   total: number;
   fromOpenJornada?: boolean;
@@ -72,6 +73,7 @@ export type InformeTopVentasInput = {
 
 function buildTopVentasHtml(data: InformeTopVentasInput) {
   const when = stampMadrid();
+  const mesas = Array.isArray(data.mesas) ? data.mesas : [];
   const rows = data.products
     .map((p, i) => {
       const avg = p.qty > 0 ? round2(p.total / p.qty) : 0;
@@ -81,6 +83,16 @@ function buildTopVentasHtml(data: InformeTopVentasInput) {
         <td style="text-align:right">${escapeHtml(formatQty(p.qty))}</td>
         <td style="text-align:right">${escapeHtml(formatImporte(avg))}</td>
         <td style="text-align:right;font-weight:800">${escapeHtml(formatImporte(p.total))}</td>
+      </tr>`;
+    })
+    .join("");
+  const mesaRows = mesas
+    .map((m, i) => {
+      return `<tr>
+        <td style="text-align:center;font-weight:800;color:#b8860b">${i + 1}º</td>
+        <td style="font-weight:700">${escapeHtml(m.label)}</td>
+        <td style="text-align:right">${m.tickets}</td>
+        <td style="text-align:right;font-weight:800">${escapeHtml(formatImporte(m.total))}</td>
       </tr>`;
     })
     .join("");
@@ -98,6 +110,7 @@ function buildTopVentasHtml(data: InformeTopVentasInput) {
   @page { size: A4; margin: 14mm; }
   body { font-family: Georgia, "Times New Roman", serif; color: #1a1a1a; margin: 0; padding: 24px; background: #fffaf0; }
   h1 { font-size: 22px; margin: 0 0 4px; letter-spacing: -.02em; }
+  h2 { font-size: 18px; margin: 28px 0 10px; letter-spacing: -.02em; }
   .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #b8860b; margin: 0; }
   .meta { font-size: 12px; color: #555; margin: 8px 0 18px; line-height: 1.45; }
   .cards { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -126,6 +139,7 @@ function buildTopVentasHtml(data: InformeTopVentasInput) {
   <div class="cards">
     <div class="card"><span>Tickets</span><b>${data.tickets}</b></div>
     <div class="card"><span>Productos</span><b>${data.products.length}</b></div>
+    <div class="card"><span>Mesas</span><b>${mesas.length}</b></div>
     <div class="card"><span>Total facturado</span><b>${escapeHtml(formatImporte(data.total))}</b></div>
   </div>
   <table>
@@ -142,6 +156,21 @@ function buildTopVentasHtml(data: InformeTopVentasInput) {
       ${rows || `<tr><td colspan="5" style="text-align:center;padding:20px;color:#888">Sin ventas en este periodo</td></tr>`}
     </tbody>
   </table>
+  <h2>Mesas más usadas</h2>
+  <p class="meta">Ranking por nº de tickets cobrados (ocupación).</p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:48px;text-align:center">#</th>
+        <th>Mesa</th>
+        <th style="text-align:right">Tickets</th>
+        <th style="text-align:right">Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${mesaRows || `<tr><td colspan="4" style="text-align:center;padding:20px;color:#888">Sin cobros por mesa</td></tr>`}
+    </tbody>
+  </table>
   <p class="foot">Informe automático · Casa Torino · No modificar a mano si se archiva como oficial.</p>
   <p class="noprint" style="margin-top:20px">
     <button onclick="window.print()" style="padding:10px 16px;border:0;border-radius:10px;background:#f5c518;font-weight:800;cursor:pointer">
@@ -156,6 +185,7 @@ function buildTopVentasHtml(data: InformeTopVentasInput) {
 /** Excel-compatible HTML spreadsheet (.xls) — se abre limpio en Excel / Sheets. */
 function buildTopVentasExcelHtml(data: InformeTopVentasInput) {
   const when = stampMadrid();
+  const mesas = Array.isArray(data.mesas) ? data.mesas : [];
   const rows = data.products
     .map((p, i) => {
       const avg = p.qty > 0 ? round2(p.total / p.qty) : 0;
@@ -165,6 +195,16 @@ function buildTopVentasExcelHtml(data: InformeTopVentasInput) {
         <td>${formatQty(p.qty).replace(/\./g, ",")}</td>
         <td>${avg.toFixed(2).replace(".", ",")}</td>
         <td>${round2(p.total).toFixed(2).replace(".", ",")}</td>
+      </tr>`;
+    })
+    .join("");
+  const mesaRows = mesas
+    .map((m, i) => {
+      return `<tr>
+        <td>${i + 1}</td>
+        <td>${escapeHtml(m.label)}</td>
+        <td>${m.tickets}</td>
+        <td>${round2(m.total).toFixed(2).replace(".", ",")}</td>
       </tr>`;
     })
     .join("");
@@ -191,6 +231,11 @@ ${data.fromOpenJornada ? " · Caja abierta en vivo" : ""}</p>
 <table>
   <tr><th>#</th><th>Producto</th><th>Uds</th><th>Precio medio €</th><th>Total €</th></tr>
   ${rows}
+</table>
+<h2>Mesas más usadas</h2>
+<table>
+  <tr><th>#</th><th>Mesa</th><th>Tickets</th><th>Total €</th></tr>
+  ${mesaRows}
 </table>
 </body></html>`;
 }

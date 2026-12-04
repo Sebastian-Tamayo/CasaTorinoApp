@@ -45,6 +45,7 @@ export type CierreItem = {
     };
     byCategory?: { id: string; name: string; qty: number; total: number }[];
     byProduct?: { id: string; name: string; qty: number; total: number }[];
+    byMesa?: { mesa?: string; tickets?: number; total?: number }[];
     byPayment?: {
       efectivo?: { total?: number; tickets?: number };
       tarjeta?: { total?: number; tickets?: number };
@@ -52,6 +53,7 @@ export type CierreItem = {
     tipTotal?: number;
   };
   salesCount?: number;
+  sales?: { id?: string; at?: number; mesa?: string; total?: number }[];
   salesPreview?: { id: string; at: number; mesa: string; total: number }[];
   activityByHour?: {
     hour: number;
@@ -104,6 +106,10 @@ export function withJornadaTotals(state: JornadaState): JornadaState {
     efectivo: { total: 0, tickets: 0 },
     tarjeta: { total: 0, tickets: 0 },
   };
+  const byMesaMap: Record<
+    string,
+    { mesa: string; tickets: number; total: number }
+  > = {};
 
   for (const sale of sales) {
     tickets += 1;
@@ -113,6 +119,18 @@ export function withJornadaTotals(state: JornadaState): JornadaState {
     const pm = sale.paymentMethod === "tarjeta" ? "tarjeta" : "efectivo";
     byPayment[pm].total = round2(byPayment[pm].total + saleTotal);
     byPayment[pm].tickets += 1;
+
+    const mesaRaw = String(sale.mesa || "").trim();
+    const mesaKey = mesaRaw || "sin-mesa";
+    if (!byMesaMap[mesaKey]) {
+      byMesaMap[mesaKey] = {
+        mesa: mesaKey === "sin-mesa" ? "" : mesaRaw,
+        tickets: 0,
+        total: 0,
+      };
+    }
+    byMesaMap[mesaKey].tickets += 1;
+    byMesaMap[mesaKey].total = round2(byMesaMap[mesaKey].total + saleTotal);
 
     for (const l of sale.lines || []) {
       const ctype = l.categoryType === "bebida" ? "bebida" : "comida";
@@ -138,6 +156,11 @@ export function withJornadaTotals(state: JornadaState): JornadaState {
     }
   }
 
+  const byMesa = Object.values(byMesaMap).sort((a, b) => {
+    if (b.tickets !== a.tickets) return b.tickets - a.tickets;
+    return b.total - a.total;
+  });
+
   return {
     ...emptyJornada(),
     ...state,
@@ -149,6 +172,7 @@ export function withJornadaTotals(state: JornadaState): JornadaState {
       byType,
       byPayment,
       byProduct: Object.values(byProduct).sort((a, b) => b.qty - a.qty),
+      byMesa,
     },
   };
 }

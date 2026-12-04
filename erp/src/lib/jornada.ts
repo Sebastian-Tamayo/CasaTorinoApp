@@ -37,6 +37,13 @@ export type JornadaResponse = {
     tickets?: number;
     total?: number;
     byProduct?: JornadaProduct[];
+    byMesa?: {
+      mesa?: string;
+      tickets?: number;
+      total?: number;
+      waiterName?: string;
+      waiterNames?: string[];
+    }[];
   };
   updatedAt?: number;
 };
