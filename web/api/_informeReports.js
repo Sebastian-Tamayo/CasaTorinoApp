@@ -6,9 +6,9 @@
  * 1) Un cierre de jornada = un día: dayKey = opsDay del startedAt (08:00 Madrid).
  *    Si cierran sábado a las 00:30 → jornada del sábado (no del domingo).
  * 2) Semanal (principal): SOLO al cerrar la jornada con opsDay = domingo
- *    (p. ej. cierran lun 00:30). Nunca por “es domingo en el calendario”
- *    (eso disparaba el mail al cerrar el sábado a las 00:10 y marcaba
- *    already_sent con el domingo a 0 €). Semana lun–dom.
+ *    (cierren domingo noche O lunes a cualquier hora — no hace falta 00:30).
+ *    Nunca por “es domingo en el calendario” (eso disparaba el mail al cerrar
+ *    el sábado a las 00:10 y marcaba already_sent con el domingo a 0 €).
  * 3) Semanal (programado, Hobby 2 crons 06:00 y 09:00 UTC):
  *    - Lunes 07–16 Madrid (cubre ambos crons invierno/verano)
  *    - Martes 07–12 Madrid (catch-up si lunes falló)
@@ -989,10 +989,11 @@ function sundayJornadaCloseGate(startedAt) {
 
 /**
  * Tras cerrar la **caja de la jornada abierta el domingo** (opsDay = domingo),
- * envía el semanal lun–dom. Cubre cierre domingo noche o lunes madrugada (~00:30).
+ * envía el semanal lun–dom. La hora del cierre da igual: domingo noche o
+ * lunes (00:30, 02:00, 11:00…) — solo importa que `startedAt` sea opsDay domingo.
  *
- * NO dispara por calendario (domingo civil / lunes <08): eso reenviaba al cerrar
- * el sábado de madrugada y bloqueaba el envío real del domingo.
+ * NO dispara por calendario (domingo civil): eso reenviaba al cerrar el sábado
+ * de madrugada y bloqueaba el envío real del domingo.
  *
  * Si ya hay un envío prematuro de esa semana → force reenvío.
  *
@@ -1003,6 +1004,7 @@ async function maybeTriggerWeeklyAfterSundayClose(opts = {}) {
   const startedAt = Number(opts.startedAt) || 0
   const wd = madridWeekday(now)
   const hour = madridHour(now)
+  // Solo startedAt (opsDay domingo). Ignora la hora civil del cierre.
   const gate = sundayJornadaCloseGate(startedAt)
 
   if (!gate.ok) {
@@ -1016,7 +1018,7 @@ async function maybeTriggerWeeklyAfterSundayClose(opts = {}) {
   }
 
   const jornadaDay = gate.jornadaDay
-  // Anclar la semana al domingo de la jornada (lun 00:30 → endKey = ese domingo)
+  // Anclar la semana al domingo de la jornada (cierre lunes → endKey = ese domingo)
   const [y, m, d] = jornadaDay.split('-').map(Number)
   const anchor = new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
   const range = weekRangeEndingSunday(anchor)

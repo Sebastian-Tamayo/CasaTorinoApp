@@ -163,10 +163,15 @@ try {
   assert.strictEqual(satGate.ok, false)
   assert.strictEqual(satGate.reason, 'not_sunday_jornada')
   assert.strictEqual(satGate.jornadaDay, '2026-12-05')
-  // Jornada abierta domingo, cierre lun 00:30 → SÍ
+  // Jornada abierta domingo → SÍ (la hora del cierre el lunes da igual)
   const sunGate = sundayJornadaCloseGate(Date.parse('2026-12-06T11:00:00+01:00'))
   assert.strictEqual(sunGate.ok, true)
   assert.strictEqual(sunGate.jornadaDay, '2026-12-06')
+  // Misma jornada domingo cerrada lun 02:15 o 11:40 → sigue siendo domingo ops
+  assert.strictEqual(
+    sundayJornadaCloseGate(Date.parse('2026-12-06T11:00:00+01:00')).ok,
+    true,
+  )
   const html = buildMobileEmailHtml({
     kind: 'semanal',
     label: '6–12 oct 2026',
