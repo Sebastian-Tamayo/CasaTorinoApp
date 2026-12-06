@@ -26,10 +26,13 @@ Fuente: **cierres de jornada** TPV en Supabase `ops_kv` (`cierres`).
 
 1. **Semanal (principal):** al **cerrar la caja de la jornada abierta el domingo**
    (TPV → fin de jornada; `startedAt` con opsDay domingo).
-   - Sirve si cierran domingo noche o lunes madrugada.
-   - Idempotente: no reenvía si ya salió.
+   - Sirve si cierran domingo noche o lunes madrugada (~00:30).
+   - **No** dispara al cerrar el sábado aunque sea domingo civil (madrugada):
+     eso marcaba la semana como enviada con el domingo a 0 €.
+   - Idempotente: no reenvía si ya salió bien. Si el único envío fue
+     **prematuro** (antes del domingo ops), reenvía al cerrar el domingo.
 2. **Semanal (backup):** lunes **~10:00 Madrid** (`/api/ops-daily-purge`, ventana 9–14)
-   si aún no se envió al cerrar.
+   si aún no se envió al cerrar (o el envío previo fue prematuro).
 3. **Mensual:** día **1** del mes ~08:00 Madrid.
 
 Diagnóstico: `GET /api/ops-health?informe=1`  

@@ -127,6 +127,8 @@ try {
     madridWeekday,
     weekdayOfDayKey,
     buildMobileEmailHtml,
+    isPrematureWeeklySend,
+    sundayJornadaCloseGate,
   } = require('../api/_informeReports')
   // Domingo 12 oct 2026 → semana lun 6 – dom 12
   const sunday = new Date('2026-10-12T12:00:00.000Z')
@@ -142,6 +144,29 @@ try {
   const monEarly = new Date('2026-11-09T00:30:00+01:00')
   const wrEarly = weekRangeEndingSunday(monEarly)
   assert.strictEqual(wrEarly.endKey, '2026-11-08')
+  // Premature: envío domingo civil 00:09 (= sábado ops) antes del domingo de la semana
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-05T23:09:50.372Z') }, '2026-12-06'),
+    true,
+  )
+  // Legítimo: cierre domingo noche / lun madrugada (opsDay = domingo endKey)
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-06T22:30:00+01:00') }, '2026-12-06'),
+    false,
+  )
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-07T00:30:00+01:00') }, '2026-12-06'),
+    false,
+  )
+  // Cierre jornada sábado aunque sea domingo civil → NO dispara semanal
+  const satGate = sundayJornadaCloseGate(Date.parse('2026-12-05T12:00:00+01:00'))
+  assert.strictEqual(satGate.ok, false)
+  assert.strictEqual(satGate.reason, 'not_sunday_jornada')
+  assert.strictEqual(satGate.jornadaDay, '2026-12-05')
+  // Jornada abierta domingo, cierre lun 00:30 → SÍ
+  const sunGate = sundayJornadaCloseGate(Date.parse('2026-12-06T11:00:00+01:00'))
+  assert.strictEqual(sunGate.ok, true)
+  assert.strictEqual(sunGate.jornadaDay, '2026-12-06')
   const html = buildMobileEmailHtml({
     kind: 'semanal',
     label: '6–12 oct 2026',
@@ -263,7 +288,12 @@ try {
   assert.ok(informes.includes('getInformeStatus'))
   assert.ok(informes.includes('not_monday_10_madrid'))
   assert.ok(informes.includes('maybeTriggerWeeklyAfterSundayClose'))
-  assert.ok(informes.includes('jornada_ops_sunday') || informes.includes('not_sunday_close'))
+  assert.ok(informes.includes('jornada_ops_sunday'))
+  assert.ok(informes.includes('not_sunday_jornada'))
+  assert.ok(informes.includes('isPrematureWeeklySend'))
+  assert.ok(informes.includes('sundayJornadaCloseGate'))
+  // No volver al fallback calendar_sunday (disparaba al cerrar sábado 00:10)
+  assert.ok(!informes.includes('calendar_sunday'))
   assert.ok(informes.includes('daysPreview'))
   assert.ok(informes.includes('loadLiveJornadaCierre') || informes.includes('jornada-live'))
   assert.ok(informes.includes('c.dayKey') || informes.includes('c && c.dayKey'))

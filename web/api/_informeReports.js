@@ -5,9 +5,13 @@
  * INVARIANTES (no romper en próximos lanzamientos):
  * 1) Un cierre de jornada = un día: dayKey = opsDay del startedAt (08:00 Madrid).
  *    Si cierran sábado a las 00:30 → jornada del sábado (no del domingo).
- * 2) Semanal (principal): al **cerrar la caja de la jornada abierta el domingo**
- *    (opsDay del startedAt = domingo; p. ej. cierran lun 00:30). Semana lun–dom.
- *    Backup: cron lunes ~10:00 Madrid (ventana 9–12). Idempotente (informe-log).
+ * 2) Semanal (principal): SOLO al cerrar la jornada con opsDay = domingo
+ *    (p. ej. cierran lun 00:30). Nunca por “es domingo en el calendario”
+ *    (eso disparaba el mail al cerrar el sábado a las 00:10 y marcaba
+ *    already_sent con el domingo a 0 €). Semana lun–dom.
+ *    Backup: cron lunes ~10:00 Madrid (ventana 9–14). Idempotente.
+ *    Si un envío previo fue prematuro (opsDay del envío < domingo de la
+ *    semana), force reenvía al cerrar domingo / backup lunes.
  * 3) Mensual: día 1 ~08:00 Madrid.
  */
 const { getJson, setJson, updateJson } = require('./_opsStore')
@@ -948,55 +952,93 @@ function weekdayOfDayKey(dayKey) {
 }
 
 /**
+ * Envío semanal prematuro: se mandó antes de que existiera el domingo de la
+ * semana (p. ej. cierre del sábado a las 00:10 del domingo civil → opsDay sábado).
+ * Esos envíos dejan already_sent con el domingo a 0 €.
+ */
+function isPrematureWeeklySend(prev, endKey) {
+  const prevAt = Number(prev && prev.at) || 0
+  const end = String(endKey || '').trim()
+  if (!prevAt || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false
+  return opsDayId(new Date(prevAt)) < end
+}
+
+/**
+ * Gate puro: ¿este cierre pertenece a la jornada del domingo (opsDay)?
+ * @param {number} startedAt
+ * @returns {{ ok: boolean, jornadaDay: string|null, reason?: string }}
+ */
+function sundayJornadaCloseGate(startedAt) {
+  const ts = Number(startedAt) || 0
+  if (!ts) {
+    return { ok: false, jornadaDay: null, reason: 'missing_startedAt' }
+  }
+  const jornadaDay = opsDayId(new Date(ts))
+  if (weekdayOfDayKey(jornadaDay) !== 'Sun') {
+    return { ok: false, jornadaDay, reason: 'not_sunday_jornada' }
+  }
+  return { ok: true, jornadaDay }
+}
+
+/**
  * Tras cerrar la **caja de la jornada abierta el domingo** (opsDay = domingo),
  * envía el semanal lun–dom. Cubre cierre domingo noche o lunes madrugada (~00:30).
- * force=false → no duplica si el cron / un cierre previo ya lo mandó.
  *
- * @param {{ now?: Date, startedAt?: number }} [opts]
+ * NO dispara por calendario (domingo civil / lunes <08): eso reenviaba al cerrar
+ * el sábado de madrugada y bloqueaba el envío real del domingo.
+ *
+ * Si ya hay un envío prematuro de esa semana → force reenvío.
+ *
+ * @param {{ now?: Date, startedAt?: number, force?: boolean }} [opts]
  */
 async function maybeTriggerWeeklyAfterSundayClose(opts = {}) {
   const now = opts.now || new Date()
   const startedAt = Number(opts.startedAt) || 0
   const wd = madridWeekday(now)
   const hour = madridHour(now)
+  const gate = sundayJornadaCloseGate(startedAt)
 
-  let isSundayJornada = false
-  let jornadaDay = ''
-  if (startedAt > 0) {
-    jornadaDay = opsDayId(new Date(startedAt))
-    isSundayJornada = weekdayOfDayKey(jornadaDay) === 'Sun'
-  }
-  // Fallback calendario: domingo, o lunes antes de las 08:00 (cierre madrugada
-  // sin startedAt fiable). La señal principal es isSundayJornada.
-  const isSundayCalendar = wd === 'Sun'
-  const isMondayEarlyClose = wd === 'Mon' && hour < 8
-
-  if (!isSundayJornada && !isSundayCalendar && !isMondayEarlyClose) {
+  if (!gate.ok) {
     return {
       triggered: false,
-      reason: 'not_sunday_close',
+      reason: gate.reason || 'not_sunday_jornada',
       wd,
       hour,
-      jornadaDay: jornadaDay || null,
+      jornadaDay: gate.jornadaDay,
+    }
+  }
+
+  const jornadaDay = gate.jornadaDay
+  // Anclar la semana al domingo de la jornada (lun 00:30 → endKey = ese domingo)
+  const [y, m, d] = jornadaDay.split('-').map(Number)
+  const anchor = new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
+  const range = weekRangeEndingSunday(anchor)
+
+  let force = Boolean(opts.force)
+  if (!force) {
+    try {
+      const log = await readInformeLog()
+      const prev = log.sent && log.sent[range.periodKey]
+      if (isPrematureWeeklySend(prev, range.endKey)) force = true
+    } catch (_) {
+      /* seguir sin force */
     }
   }
 
   try {
-    const result = await runInforme('semanal', { force: false, now })
+    const result = await runInforme('semanal', { force, now: anchor })
     return {
       triggered: true,
-      via: isSundayJornada
-        ? 'jornada_ops_sunday'
-        : isSundayCalendar
-          ? 'calendar_sunday'
-          : 'monday_early',
-      jornadaDay: jornadaDay || null,
+      via: 'jornada_ops_sunday',
+      jornadaDay,
+      force,
       ...result,
     }
   } catch (err) {
     return {
       triggered: false,
       error: String(err && err.message ? err.message : err),
+      jornadaDay,
     }
   }
 }
@@ -1004,6 +1046,7 @@ async function maybeTriggerWeeklyAfterSundayClose(opts = {}) {
 /**
  * Lunes ~10:00 Europe/Madrid: backup del informe semanal (lun–dom).
  * Ventana 9–14 h Madrid por si el cron llega tarde. Idempotente.
+ * Reenvía con force si el único envío previo fue prematuro.
  */
 async function maybeTriggerWeeklyMondayBackup(now = new Date()) {
   const wd = madridWeekday(now)
@@ -1020,7 +1063,17 @@ async function maybeTriggerWeeklyMondayBackup(now = new Date()) {
       hour,
     }
   }
-  return runInforme('semanal', { force: false, now })
+  const range = weekRangeEndingSunday(now)
+  let force = false
+  try {
+    const log = await readInformeLog()
+    const prev = log.sent && log.sent[range.periodKey]
+    if (isPrematureWeeklySend(prev, range.endKey)) force = true
+  } catch (_) {
+    /* seguir sin force */
+  }
+  const result = await runInforme('semanal', { force, now })
+  return { ...result, force }
 }
 
 /**
@@ -1121,6 +1174,8 @@ module.exports = {
   maybeTriggerWeeklyAfterSundayClose,
   maybeTriggerWeeklyMondayBackup,
   getInformeStatus,
+  isPrematureWeeklySend,
+  sundayJornadaCloseGate,
   weekdayOfDayKey,
   madridWeekday,
   madridHour,
