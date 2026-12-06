@@ -59,6 +59,30 @@ function pruneRemoved(removed, now = Date.now()) {
 }
 
 /**
+ * Une dos líneas del mismo producto.
+ * LWW en campos visibles, pero **sentQty = max** (capado a qty): si no,
+ * un móvil que aún no recibió el «enviado a cocina» pisa sentQty=0 y el
+ * siguiente envío reenvía toda la comanda (platos ya listos “reviven” en KDS).
+ */
+function mergeCartLine(lineA, lineB, presentA, presentB) {
+  const newer = presentA >= presentB ? lineA : lineB
+  const qty = Math.max(0, Number(newer.qty) || 0)
+  if (qty <= 0) return null
+  const sentA = Math.max(0, Number(lineA && lineA.sentQty) || 0)
+  const sentB = Math.max(0, Number(lineB && lineB.sentQty) || 0)
+  const sentQty = Math.min(qty, Math.max(sentA, sentB))
+  const out = { ...newer, qty, sentQty }
+  // Preferir marca cocina si cualquiera la tiene
+  if (
+    (lineA && lineA.categoryType === 'comida') ||
+    (lineB && lineB.categoryType === 'comida')
+  ) {
+    out.categoryType = 'comida'
+  }
+  return out
+}
+
+/**
  * Une carritos con tombstones de borrado.
  * Una línea solo vuelve si su presencia es MÁS NUEVA que el tombstone.
  */
@@ -91,11 +115,16 @@ function mergeCarts(cartA, cartB, removedA, removedB, atA, atB) {
       continue
     }
 
-    if (hasA || hasB) {
-      let win = null
-      if (hasA && hasB) win = presentA >= presentB ? lineA : lineB
-      else win = hasA ? lineA : lineB
-      if (win && Math.max(0, Number(win.qty) || 0) > 0) out[key] = win
+    if (hasA && hasB) {
+      const win = mergeCartLine(lineA, lineB, presentA, presentB)
+      if (win) out[key] = win
+    } else if (hasA || hasB) {
+      const win = hasA ? lineA : lineB
+      if (win && Math.max(0, Number(win.qty) || 0) > 0) {
+        const qty = Math.max(0, Number(win.qty) || 0)
+        const sentQty = Math.min(qty, Math.max(0, Number(win.sentQty) || 0))
+        out[key] = { ...win, qty, sentQty }
+      }
     } else if (remTs > 0) {
       removed[key] = remTs
     }
@@ -236,6 +265,7 @@ module.exports = {
   cartQty,
   tablesQty,
   tableAt,
+  mergeCartLine,
   mergeCarts,
   mergeHist,
   mergeBusyTables,

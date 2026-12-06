@@ -3760,7 +3760,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-11-30-sin-fiscal-btn'
+      const TPV_CLIENT_VERSION = '2026-12-06-sentqty-merge'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -6417,6 +6417,13 @@
             category: 'cocina',
           })
           persist()
+          // Empujar sentQty ya: si otro móvil añade un plato antes del poll,
+          // no debe reenviar toda la comanda por sentQty=0.
+          try {
+            await window.CasaTorinoTpvSync?.pushNow?.(state.tables, m)
+          } catch (err) {
+            console.warn('kitchen send pushNow', err)
+          }
           render()
           try { navigator.vibrate?.([20, 30, 20]) } catch {}
           if (closeOnMobile && window.matchMedia('(max-width: 1023px)').matches) {
