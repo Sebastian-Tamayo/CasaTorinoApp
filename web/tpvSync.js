@@ -212,8 +212,29 @@
   }
 
   /**
+   * LWW en campos visibles, sentQty = max (capado a qty).
+   * Evita reenviar a cocina platos ya enviados tras sync entre móviles.
+   */
+  function mergeCartLine(lineA, lineB, presentA, presentB) {
+    const newer = presentA >= presentB ? lineA : lineB
+    const qty = Math.max(0, Number(newer.qty) || 0)
+    if (qty <= 0) return null
+    const sentA = Math.max(0, Number(lineA && lineA.sentQty) || 0)
+    const sentB = Math.max(0, Number(lineB && lineB.sentQty) || 0)
+    const sentQty = Math.min(qty, Math.max(sentA, sentB))
+    const out = { ...newer, qty, sentQty }
+    if (
+      (lineA && lineA.categoryType === 'comida') ||
+      (lineB && lineB.categoryType === 'comida')
+    ) {
+      out.categoryType = 'comida'
+    }
+    return out
+  }
+
+  /**
    * LWW por línea + tombstones. Un borrado reciente gana; un add concurrente
-   * en otra línea no se pierde.
+   * en otra línea no se pierde. sentQty se conserva (max) entre dispositivos.
    */
   function mergeCarts(cartA, cartB, removedA, removedB, atA, atB) {
     const a = normCart(cartA)
@@ -249,11 +270,16 @@
         continue
       }
 
-      if (hasA || hasB) {
-        let win = null
-        if (hasA && hasB) win = presentA >= presentB ? lineA : lineB
-        else win = hasA ? lineA : lineB
-        if (win && Math.max(0, Number(win.qty) || 0) > 0) out[key] = win
+      if (hasA && hasB) {
+        const win = mergeCartLine(lineA, lineB, presentA, presentB)
+        if (win) out[key] = win
+      } else if (hasA || hasB) {
+        const win = hasA ? lineA : lineB
+        if (win && Math.max(0, Number(win.qty) || 0) > 0) {
+          const qty = Math.max(0, Number(win.qty) || 0)
+          const sentQty = Math.min(qty, Math.max(0, Number(win.sentQty) || 0))
+          out[key] = { ...win, qty, sentQty }
+        }
       } else if (remTs > 0) {
         removed[key] = remTs
       }

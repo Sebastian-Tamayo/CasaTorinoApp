@@ -174,4 +174,62 @@ const t2 = now - 1000
   )
 }
 
+// 6) sentQty: móvil B añade plato sin conocer el envío → no pisar sentQty=0
+// (si no, «Enviar a cocina» reenvía toda la comanda y revive platos en KDS)
+{
+  const sent = {
+    cart: {
+      bandeja: {
+        id: 'bandeja',
+        name: 'Bandeja',
+        qty: 2,
+        sentQty: 2,
+        categoryType: 'comida',
+        updatedAt: t0,
+        addedAt: t0,
+      },
+    },
+    removed: {},
+    updatedAt: t0,
+  }
+  const addMore = {
+    cart: {
+      bandeja: {
+        id: 'bandeja',
+        name: 'Bandeja',
+        qty: 3,
+        sentQty: 0,
+        categoryType: 'comida',
+        updatedAt: t2,
+        addedAt: t0,
+      },
+      ensalada: {
+        id: 'ensalada',
+        name: 'Ensalada',
+        qty: 1,
+        sentQty: 0,
+        categoryType: 'comida',
+        updatedAt: t2,
+        addedAt: t2,
+      },
+    },
+    removed: {},
+    updatedAt: t2,
+  }
+  const m = mergeBusyTables(sent, addMore, true)
+  assert.strictEqual(m.cart.bandeja.qty, 3, 'qty nueva gana')
+  assert.strictEqual(
+    m.cart.bandeja.sentQty,
+    2,
+    'sentQty no se pierde (solo pendiente 1)',
+  )
+  assert.ok(m.cart.ensalada, 'plato nuevo se conserva')
+  assert.strictEqual(m.cart.ensalada.sentQty, 0)
+  const pendingBandeja = Math.max(
+    0,
+    Number(m.cart.bandeja.qty) - Number(m.cart.bandeja.sentQty),
+  )
+  assert.strictEqual(pendingBandeja, 1, 'solo 1 ud nueva a cocina')
+}
+
 console.log('OK test-tpv-merge-delete')

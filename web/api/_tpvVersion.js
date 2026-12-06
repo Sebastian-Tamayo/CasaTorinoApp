@@ -9,9 +9,9 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-11-30-sin-fiscal-btn'
+const required = '2026-12-06-sentqty-merge'
 const message =
-  'Actualiza — nueva reserva en TPV con reloj / hora libre'
+  'Actualiza — cocina: solo platos nuevos (no reenvía lo ya enviado)'
 
 function forceInfo() {
   return { required, message }
