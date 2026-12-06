@@ -187,6 +187,28 @@ try {
   // emptied is newer by updatedAt — mergeBusy picks by aAt/bAt
   assert.strictEqual(cartQty(m), 0, 'vaciada sin productos')
   assert.ok(m.cleared || !m.waiterName, 'sin camarera al vaciar')
+  // Regresión mesa 17: cobro remoto gana aunque local tenga updatedAt inflado
+  const charged = {
+    cart: {},
+    removed: { a: now - 1000 },
+    waiterId: null,
+    waiterName: null,
+    cleared: true,
+    updatedAt: now - 1000,
+  }
+  const localInflated = {
+    cart: {
+      a: { qty: 2, price: 5, updatedAt: now - 5000, addedAt: now - 5000 },
+    },
+    waiterId: 'w-aleja',
+    waiterName: 'Aleja',
+    cleared: false,
+    updatedAt: now + 5000,
+  }
+  const m2 = mergeBusyTables(charged, localInflated, false)
+  assert.strictEqual(cartQty(m2), 0, 'cobro gana a carrito fantasma')
+  assert.strictEqual(m2.cleared, true)
+  assert.ok(!m2.waiterId && !m2.waiterName, 'desasigna camarera')
   ok('mesa-cleared-unassign')
 } catch (err) {
   fail('mesa-cleared-unassign', err)
@@ -234,6 +256,8 @@ try {
   assert.ok(tpvSync.includes('mergeCartLine') && tpvSync.includes('sentQty'))
   assert.ok(tpvHtml.includes('pushNow') && tpvHtml.includes('kitchen send pushNow'))
   assert.ok(tpvHtml.includes('collectFoodPending'))
+  assert.ok(tpvHtml.includes('remoteCleared'))
+  assert.ok(merge.includes('isClearedEmpty') && merge.includes('tableHasLinesNewerThan'))
   ok('kitchen-api-source')
 } catch (err) {
   fail('kitchen-api-source', err)

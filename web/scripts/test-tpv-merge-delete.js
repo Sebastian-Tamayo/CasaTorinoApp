@@ -232,4 +232,35 @@ const t2 = now - 1000
   assert.strictEqual(pendingBandeja, 1, 'solo 1 ud nueva a cocina')
 }
 
+// 7) Cobro remoto vs carrito local con updatedAt inflado (poll bump)
+{
+  const chargedAt = t1
+  const charged = {
+    cart: {},
+    removed: { bandeja: chargedAt },
+    cleared: true,
+    waiterId: null,
+    waiterName: null,
+    updatedAt: chargedAt,
+  }
+  const ghost = {
+    cart: {
+      bandeja: {
+        id: 'bandeja',
+        qty: 2,
+        updatedAt: t0,
+        addedAt: t0,
+      },
+    },
+    cleared: false,
+    waiterId: 'u-aleja',
+    waiterName: 'Aleja',
+    updatedAt: t2, // más nuevo que el cobro (snapshot inflado)
+  }
+  const m = mergeBusyTables(charged, ghost, false)
+  assert.strictEqual(cartQty(m), 0, 'no carrito fantasma tras cobro')
+  assert.strictEqual(m.cleared, true)
+  assert.ok(!m.waiterId, 'sin camarera')
+}
+
 console.log('OK test-tpv-merge-delete')

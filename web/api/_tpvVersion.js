@@ -9,9 +9,9 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-06-sentqty-merge'
+const required = '2026-12-06-cobro-cierra-mesa'
 const message =
-  'Actualiza — cocina: solo platos nuevos (no reenvía lo ya enviado)'
+  'Actualiza — al cobrar, la mesa se cierra en todos los TPV'
 
 function forceInfo() {
   return { required, message }
