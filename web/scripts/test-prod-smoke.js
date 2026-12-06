@@ -283,15 +283,20 @@ try {
   assert.ok(purge.includes('maybeTriggerWeeklyMondayBackup'))
   assert.ok(purge.includes("runInforme('mensual'") || purge.includes('runInforme("mensual"'))
   assert.ok(purge.includes("wd === 'Mon'") || purge.includes('wd === "Mon"'))
-  assert.ok(informes.includes("reason: 'not_monday'") || informes.includes('not_monday'))
+  assert.ok(purge.includes("wd === 'Tue'") || purge.includes('wd === "Tue"'))
+  assert.ok(informes.includes('outside_weekly_backup_window'))
   assert.ok(informes.includes('maybeTriggerWeeklyMondayBackup'))
+  assert.ok(informes.includes('maybeTriggerWeeklyScheduledBackup'))
+  assert.ok(informes.includes('tuesday_catchup'))
   assert.ok(informes.includes('getInformeStatus'))
-  assert.ok(informes.includes('not_monday_10_madrid'))
+  assert.ok(informes.includes('cafebartorino@gmail.com'))
+  assert.ok(informes.includes('sundayTickets'))
   assert.ok(informes.includes('maybeTriggerWeeklyAfterSundayClose'))
   assert.ok(informes.includes('jornada_ops_sunday'))
   assert.ok(informes.includes('not_sunday_jornada'))
   assert.ok(informes.includes('isPrematureWeeklySend'))
   assert.ok(informes.includes('sundayJornadaCloseGate'))
+  assert.ok(informes.includes('shouldForceWeeklyResend'))
   // No volver al fallback calendar_sunday (disparaba al cerrar sábado 00:10)
   assert.ok(!informes.includes('calendar_sunday'))
   assert.ok(informes.includes('daysPreview'))
@@ -303,6 +308,7 @@ try {
   const health = fs.readFileSync(path.join(root, 'api/_opsHealth.js'), 'utf8')
   assert.ok(health.includes('informeCatchup') && health.includes('getInformeStatus'))
   assert.ok(health.includes('forceCatchup'))
+  assert.ok(health.includes('maybeTriggerWeeklyScheduledBackup'))
   // Fin de jornada: bloquear mesas abiertas + echar a todos (sessionEpoch)
   assert.ok(jornada.includes('pendingMesas'))
   assert.ok(jornada.includes('bumpSessionEpoch'))
@@ -310,6 +316,10 @@ try {
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'))
   assert.ok(Array.isArray(vercel.crons) && vercel.crons.length >= 1)
   assert.ok(vercel.crons.some((c) => c.path === '/api/ops-daily-purge'))
+  assert.ok(
+    vercel.crons.some((c) => c.schedule === '0 6 * * *'),
+    'cron 06:00 UTC (~07 Madrid) purge + backup lun',
+  )
   assert.ok(
     vercel.crons.some((c) => c.schedule === '0 9 * * *'),
     'cron 09:00 UTC (~10 Madrid) backup semanal',
