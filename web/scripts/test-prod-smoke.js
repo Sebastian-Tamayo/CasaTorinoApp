@@ -127,6 +127,8 @@ try {
     madridWeekday,
     weekdayOfDayKey,
     buildMobileEmailHtml,
+    isPrematureWeeklySend,
+    sundayJornadaCloseGate,
   } = require('../api/_informeReports')
   // Domingo 12 oct 2026 → semana lun 6 – dom 12
   const sunday = new Date('2026-10-12T12:00:00.000Z')
@@ -142,6 +144,34 @@ try {
   const monEarly = new Date('2026-11-09T00:30:00+01:00')
   const wrEarly = weekRangeEndingSunday(monEarly)
   assert.strictEqual(wrEarly.endKey, '2026-11-08')
+  // Premature: envío domingo civil 00:09 (= sábado ops) antes del domingo de la semana
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-05T23:09:50.372Z') }, '2026-12-06'),
+    true,
+  )
+  // Legítimo: cierre domingo noche / lun madrugada (opsDay = domingo endKey)
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-06T22:30:00+01:00') }, '2026-12-06'),
+    false,
+  )
+  assert.strictEqual(
+    isPrematureWeeklySend({ at: Date.parse('2026-12-07T00:30:00+01:00') }, '2026-12-06'),
+    false,
+  )
+  // Cierre jornada sábado aunque sea domingo civil → NO dispara semanal
+  const satGate = sundayJornadaCloseGate(Date.parse('2026-12-05T12:00:00+01:00'))
+  assert.strictEqual(satGate.ok, false)
+  assert.strictEqual(satGate.reason, 'not_sunday_jornada')
+  assert.strictEqual(satGate.jornadaDay, '2026-12-05')
+  // Jornada abierta domingo → SÍ (la hora del cierre el lunes da igual)
+  const sunGate = sundayJornadaCloseGate(Date.parse('2026-12-06T11:00:00+01:00'))
+  assert.strictEqual(sunGate.ok, true)
+  assert.strictEqual(sunGate.jornadaDay, '2026-12-06')
+  // Misma jornada domingo cerrada lun 02:15 o 11:40 → sigue siendo domingo ops
+  assert.strictEqual(
+    sundayJornadaCloseGate(Date.parse('2026-12-06T11:00:00+01:00')).ok,
+    true,
+  )
   const html = buildMobileEmailHtml({
     kind: 'semanal',
     label: '6–12 oct 2026',
@@ -258,12 +288,22 @@ try {
   assert.ok(purge.includes('maybeTriggerWeeklyMondayBackup'))
   assert.ok(purge.includes("runInforme('mensual'") || purge.includes('runInforme("mensual"'))
   assert.ok(purge.includes("wd === 'Mon'") || purge.includes('wd === "Mon"'))
-  assert.ok(informes.includes("reason: 'not_monday'") || informes.includes('not_monday'))
+  assert.ok(purge.includes("wd === 'Tue'") || purge.includes('wd === "Tue"'))
+  assert.ok(informes.includes('outside_weekly_backup_window'))
   assert.ok(informes.includes('maybeTriggerWeeklyMondayBackup'))
+  assert.ok(informes.includes('maybeTriggerWeeklyScheduledBackup'))
+  assert.ok(informes.includes('tuesday_catchup'))
   assert.ok(informes.includes('getInformeStatus'))
-  assert.ok(informes.includes('not_monday_10_madrid'))
+  assert.ok(informes.includes('cafebartorino@gmail.com'))
+  assert.ok(informes.includes('sundayTickets'))
   assert.ok(informes.includes('maybeTriggerWeeklyAfterSundayClose'))
-  assert.ok(informes.includes('jornada_ops_sunday') || informes.includes('not_sunday_close'))
+  assert.ok(informes.includes('jornada_ops_sunday'))
+  assert.ok(informes.includes('not_sunday_jornada'))
+  assert.ok(informes.includes('isPrematureWeeklySend'))
+  assert.ok(informes.includes('sundayJornadaCloseGate'))
+  assert.ok(informes.includes('shouldForceWeeklyResend'))
+  // No volver al fallback calendar_sunday (disparaba al cerrar sábado 00:10)
+  assert.ok(!informes.includes('calendar_sunday'))
   assert.ok(informes.includes('daysPreview'))
   assert.ok(informes.includes('loadLiveJornadaCierre') || informes.includes('jornada-live'))
   assert.ok(informes.includes('c.dayKey') || informes.includes('c && c.dayKey'))
@@ -273,6 +313,7 @@ try {
   const health = fs.readFileSync(path.join(root, 'api/_opsHealth.js'), 'utf8')
   assert.ok(health.includes('informeCatchup') && health.includes('getInformeStatus'))
   assert.ok(health.includes('forceCatchup'))
+  assert.ok(health.includes('maybeTriggerWeeklyScheduledBackup'))
   // Fin de jornada: bloquear mesas abiertas + echar a todos (sessionEpoch)
   assert.ok(jornada.includes('pendingMesas'))
   assert.ok(jornada.includes('bumpSessionEpoch'))
@@ -280,6 +321,10 @@ try {
   const vercel = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'))
   assert.ok(Array.isArray(vercel.crons) && vercel.crons.length >= 1)
   assert.ok(vercel.crons.some((c) => c.path === '/api/ops-daily-purge'))
+  assert.ok(
+    vercel.crons.some((c) => c.schedule === '0 6 * * *'),
+    'cron 06:00 UTC (~07 Madrid) purge + backup lun',
+  )
   assert.ok(
     vercel.crons.some((c) => c.schedule === '0 9 * * *'),
     'cron 09:00 UTC (~10 Madrid) backup semanal',

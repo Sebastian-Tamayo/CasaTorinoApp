@@ -5,16 +5,22 @@
  * INVARIANTES (no romper en próximos lanzamientos):
  * 1) Un cierre de jornada = un día: dayKey = opsDay del startedAt (08:00 Madrid).
  *    Si cierran sábado a las 00:30 → jornada del sábado (no del domingo).
- * 2) Semanal (principal): al **cerrar la caja de la jornada abierta el domingo**
- *    (opsDay del startedAt = domingo; p. ej. cierran lun 00:30). Semana lun–dom.
- *    Backup: cron lunes ~10:00 Madrid (ventana 9–12). Idempotente (informe-log).
- * 3) Mensual: día 1 ~08:00 Madrid.
+ * 2) Semanal (principal): SOLO al cerrar la jornada con opsDay = domingo
+ *    (cierren domingo noche O lunes a cualquier hora — no hace falta 00:30).
+ *    Nunca por “es domingo en el calendario” (eso disparaba el mail al cerrar
+ *    el sábado a las 00:10 y marcaba already_sent con el domingo a 0 €).
+ * 3) Semanal (programado, Hobby 2 crons 06:00 y 09:00 UTC):
+ *    - Lunes 07–16 Madrid (cubre ambos crons invierno/verano)
+ *    - Martes 07–12 Madrid (catch-up si lunes falló)
+ *    Force si envío prematuro o si el domingo salió a 0 € y ahora hay ventas.
+ * 4) Destinatario fijo: cafebartorino@gmail.com
+ * 5) Mensual: día 1 ~08:00 Madrid.
  */
 const { getJson, setJson, updateJson } = require('./_opsStore')
 const { opsDayId } = require('./_opsDay')
 
-const REPORT_TO =
-  process.env.REPORT_EMAIL_TO || 'cafebartorino@gmail.com'
+/** Destinatario fijo del informe (meses de fallos → no depende de env mal puesto). */
+const REPORT_TO = 'cafebartorino@gmail.com'
 const REPORT_FROM =
   process.env.REPORT_EMAIL_FROM ||
   'Casa Torino <onboarding@resend.dev>'
@@ -895,6 +901,9 @@ async function runInforme(kind, opts = {}) {
   const email = await sendResendEmail({ subject, html })
 
   if (email.ok) {
+    const sundayBucket = (report.buckets || []).find(
+      (b) => b && b.key === range.endKey,
+    )
     await markInformeSent(range.periodKey, {
       kind,
       subject,
@@ -904,6 +913,8 @@ async function runInforme(kind, opts = {}) {
       mode: 'email',
       totals: report.totals || null,
       endKey: range.endKey,
+      sundayTickets: Number(sundayBucket && sundayBucket.tickets) || 0,
+      sundayTotal: Number(sundayBucket && sundayBucket.total) || 0,
     })
     return {
       ok: true,
@@ -948,79 +959,206 @@ function weekdayOfDayKey(dayKey) {
 }
 
 /**
+ * Envío semanal prematuro: se mandó antes de que existiera el domingo de la
+ * semana (p. ej. cierre del sábado a las 00:10 del domingo civil → opsDay sábado).
+ * Esos envíos dejan already_sent con el domingo a 0 €.
+ */
+function isPrematureWeeklySend(prev, endKey) {
+  const prevAt = Number(prev && prev.at) || 0
+  const end = String(endKey || '').trim()
+  if (!prevAt || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return false
+  return opsDayId(new Date(prevAt)) < end
+}
+
+/**
+ * Gate puro: ¿este cierre pertenece a la jornada del domingo (opsDay)?
+ * @param {number} startedAt
+ * @returns {{ ok: boolean, jornadaDay: string|null, reason?: string }}
+ */
+function sundayJornadaCloseGate(startedAt) {
+  const ts = Number(startedAt) || 0
+  if (!ts) {
+    return { ok: false, jornadaDay: null, reason: 'missing_startedAt' }
+  }
+  const jornadaDay = opsDayId(new Date(ts))
+  if (weekdayOfDayKey(jornadaDay) !== 'Sun') {
+    return { ok: false, jornadaDay, reason: 'not_sunday_jornada' }
+  }
+  return { ok: true, jornadaDay }
+}
+
+/**
  * Tras cerrar la **caja de la jornada abierta el domingo** (opsDay = domingo),
- * envía el semanal lun–dom. Cubre cierre domingo noche o lunes madrugada (~00:30).
- * force=false → no duplica si el cron / un cierre previo ya lo mandó.
+ * envía el semanal lun–dom. La hora del cierre da igual: domingo noche o
+ * lunes (00:30, 02:00, 11:00…) — solo importa que `startedAt` sea opsDay domingo.
  *
- * @param {{ now?: Date, startedAt?: number }} [opts]
+ * NO dispara por calendario (domingo civil): eso reenviaba al cerrar el sábado
+ * de madrugada y bloqueaba el envío real del domingo.
+ *
+ * Si ya hay un envío prematuro de esa semana → force reenvío.
+ *
+ * @param {{ now?: Date, startedAt?: number, force?: boolean }} [opts]
  */
 async function maybeTriggerWeeklyAfterSundayClose(opts = {}) {
   const now = opts.now || new Date()
   const startedAt = Number(opts.startedAt) || 0
   const wd = madridWeekday(now)
   const hour = madridHour(now)
+  // Solo startedAt (opsDay domingo). Ignora la hora civil del cierre.
+  const gate = sundayJornadaCloseGate(startedAt)
 
-  let isSundayJornada = false
-  let jornadaDay = ''
-  if (startedAt > 0) {
-    jornadaDay = opsDayId(new Date(startedAt))
-    isSundayJornada = weekdayOfDayKey(jornadaDay) === 'Sun'
-  }
-  // Fallback calendario: domingo, o lunes antes de las 08:00 (cierre madrugada
-  // sin startedAt fiable). La señal principal es isSundayJornada.
-  const isSundayCalendar = wd === 'Sun'
-  const isMondayEarlyClose = wd === 'Mon' && hour < 8
-
-  if (!isSundayJornada && !isSundayCalendar && !isMondayEarlyClose) {
+  if (!gate.ok) {
     return {
       triggered: false,
-      reason: 'not_sunday_close',
+      reason: gate.reason || 'not_sunday_jornada',
       wd,
       hour,
-      jornadaDay: jornadaDay || null,
+      jornadaDay: gate.jornadaDay,
+    }
+  }
+
+  const jornadaDay = gate.jornadaDay
+  // Anclar la semana al domingo de la jornada (cierre lunes → endKey = ese domingo)
+  const [y, m, d] = jornadaDay.split('-').map(Number)
+  const anchor = new Date(Date.UTC(y, m - 1, d, 12, 0, 0))
+  const range = weekRangeEndingSunday(anchor)
+
+  let force = Boolean(opts.force)
+  let forceReason = null
+  if (!force) {
+    try {
+      const log = await readInformeLog()
+      const prev = log.sent && log.sent[range.periodKey]
+      const decision = await shouldForceWeeklyResend(prev, range)
+      force = Boolean(decision.force)
+      forceReason = decision.reason
+    } catch (_) {
+      /* seguir sin force */
     }
   }
 
   try {
-    const result = await runInforme('semanal', { force: false, now })
+    const result = await runInforme('semanal', { force, now: anchor })
     return {
       triggered: true,
-      via: isSundayJornada
-        ? 'jornada_ops_sunday'
-        : isSundayCalendar
-          ? 'calendar_sunday'
-          : 'monday_early',
-      jornadaDay: jornadaDay || null,
+      via: 'jornada_ops_sunday',
+      jornadaDay,
+      force,
+      forceReason,
+      to: REPORT_TO,
       ...result,
     }
   } catch (err) {
     return {
       triggered: false,
       error: String(err && err.message ? err.message : err),
+      jornadaDay,
     }
   }
 }
 
+/** Tickets del día ops `dayKey` en cierres + jornada viva (si aplica). */
+async function countTicketsForOpsDay(dayKey) {
+  const key = String(dayKey || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return 0
+  let tickets = 0
+  try {
+    const items = await loadCierresItems()
+    for (const c of items) {
+      if (!c) continue
+      if (jornadaDayKey(c) !== key) continue
+      tickets +=
+        Number(c.totals && c.totals.tickets) ||
+        Number(c.salesCount) ||
+        (Array.isArray(c.sales) ? c.sales.length : 0) ||
+        0
+    }
+  } catch (_) {
+    /* ignore */
+  }
+  try {
+    const live = await loadLiveJornadaCierre()
+    if (live && live.dayKey === key) {
+      tickets +=
+        Number(live.totals && live.totals.tickets) ||
+        Number(live.salesCount) ||
+        0
+    }
+  } catch (_) {
+    /* ignore */
+  }
+  return tickets
+}
+
 /**
- * Lunes ~10:00 Europe/Madrid: backup del informe semanal (lun–dom).
- * Ventana 9–14 h Madrid por si el cron llega tarde. Idempotente.
+ * ¿Hay que forzar reenvío del semanal ya marcado?
+ * - prematuro (opsDay del envío < domingo de la semana)
+ * - domingo salió a 0 €/0 tickets y ahora hay ventas de domingo
  */
-async function maybeTriggerWeeklyMondayBackup(now = new Date()) {
+async function shouldForceWeeklyResend(prev, range) {
+  if (!prev || !range) return { force: false, reason: null }
+  if (isPrematureWeeklySend(prev, range.endKey)) {
+    return { force: true, reason: 'premature_send' }
+  }
+  const sentSun = Number(prev.sundayTickets)
+  const hadExplicitZero = Number.isFinite(sentSun) && sentSun === 0
+  const missingMeta = !Number.isFinite(sentSun) && prev.endKey === range.endKey
+  if (!hadExplicitZero && !missingMeta) return { force: false, reason: null }
+  try {
+    const nowSun = await countTicketsForOpsDay(range.endKey)
+    const baseline = hadExplicitZero ? 0 : 0
+    if (nowSun > baseline) {
+      return { force: true, reason: 'sunday_data_arrived' }
+    }
+  } catch (_) {
+    /* ignore */
+  }
+  return { force: false, reason: null }
+}
+
+/**
+ * Backup programado del semanal (Hobby: crons 06:00 y 09:00 UTC cada día).
+ * - Lunes 07–16 Madrid → cubre ambos crons (invierno ~07/10, verano ~08/11)
+ * - Martes 07–12 Madrid → catch-up si el lunes falló o el envío fue malo
+ * Idempotente; force si prematuro o domingo vacío corregible.
+ */
+async function maybeTriggerWeeklyScheduledBackup(now = new Date()) {
   const wd = madridWeekday(now)
   const hour = madridHour(now)
-  if (wd !== 'Mon') {
-    return { ok: true, skipped: true, reason: 'not_monday', wd, hour }
-  }
-  if (hour < 9 || hour > 14) {
+
+  let window = null
+  if (wd === 'Mon' && hour >= 7 && hour <= 16) window = 'monday'
+  else if (wd === 'Tue' && hour >= 7 && hour <= 12) window = 'tuesday_catchup'
+  else {
     return {
       ok: true,
       skipped: true,
-      reason: 'not_monday_10_madrid',
+      reason: 'outside_weekly_backup_window',
       wd,
       hour,
     }
   }
-  return runInforme('semanal', { force: false, now })
+
+  const range = weekRangeEndingSunday(now)
+  let force = false
+  let forceReason = null
+  try {
+    const log = await readInformeLog()
+    const prev = log.sent && log.sent[range.periodKey]
+    const decision = await shouldForceWeeklyResend(prev, range)
+    force = Boolean(decision.force)
+    forceReason = decision.reason
+  } catch (_) {
+    /* seguir sin force */
+  }
+
+  const result = await runInforme('semanal', { force, now })
+  return { ...result, force, forceReason, window, to: REPORT_TO }
+}
+
+/** Alias histórico → backup programado (lunes + martes catch-up). */
+async function maybeTriggerWeeklyMondayBackup(now = new Date()) {
+  return maybeTriggerWeeklyScheduledBackup(now)
 }
 
 /**
@@ -1120,7 +1258,11 @@ module.exports = {
   runInforme,
   maybeTriggerWeeklyAfterSundayClose,
   maybeTriggerWeeklyMondayBackup,
+  maybeTriggerWeeklyScheduledBackup,
+  shouldForceWeeklyResend,
   getInformeStatus,
+  isPrematureWeeklySend,
+  sundayJornadaCloseGate,
   weekdayOfDayKey,
   madridWeekday,
   madridHour,

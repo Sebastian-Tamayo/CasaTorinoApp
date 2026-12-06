@@ -6,7 +6,7 @@
  * /api/ops-health → /api/ops-daily-purge?__mod=health
  *
  * ?informe=1 → estado del informe semanal (sin HTML ni secretos)
- * ?informeCatchup=1 → si es lunes, intenta enviar (idempotente)
+ * ?informeCatchup=1 → lunes/martes: intenta enviar (idempotente; force si prematuro)
  * ?informeCatchup=1&force=1 → reenvía aunque ya estuviera marcado
  */
 const {
@@ -19,6 +19,7 @@ const { applySecurityHeaders } = require('./_securityHeaders')
 const {
   getInformeStatus,
   runInforme,
+  maybeTriggerWeeklyScheduledBackup,
   madridWeekday,
 } = require('./_informeReports')
 
@@ -101,19 +102,23 @@ module.exports = async function handler(req, res) {
     const now = new Date()
     const wd = madridWeekday(now)
     try {
-      if (wd !== 'Mon') {
+      if (forceCatchup) {
+        // Reenvío manual forzado (cualquier día)
+        report.informeCatchup = await runInforme('semanal', {
+          force: true,
+          now,
+        })
+      } else if (wd === 'Mon' || wd === 'Tue') {
+        // Misma lógica que el cron programado (force si prematuro / domingo vacío)
+        report.informeCatchup = await maybeTriggerWeeklyScheduledBackup(now)
+      } else {
         report.informeCatchup = {
           ok: true,
           skipped: true,
-          reason: 'not_monday',
+          reason: 'not_monday_or_tuesday',
           wd,
+          hint: 'Usa &force=1 para reenviar fuera de la ventana programada',
         }
-      } else {
-        // Catch-up manual: cualquier hora del lunes (cron ~10:00)
-        report.informeCatchup = await runInforme('semanal', {
-          force: forceCatchup,
-          now,
-        })
       }
       // refrescar status tras intento
       try {
