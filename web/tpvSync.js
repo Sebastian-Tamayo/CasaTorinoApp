@@ -303,9 +303,59 @@
     return out.slice(-80)
   }
 
+  function isClearedEmpty(t) {
+    return Boolean(t && t.cleared) && cartQty(t) === 0
+  }
+
+  function tableHasLinesNewerThan(t, clearAt) {
+    const cut = Math.max(0, Number(clearAt) || 0)
+    for (const line of Object.values(normCart(t && t.cart))) {
+      if (linePresentTs(line, 0) > cut) return true
+    }
+    return false
+  }
+
+  function applyClearedEmpty(clearSide, other) {
+    const rem = {
+      ...normRemoved(other && other.removed),
+      ...normRemoved(clearSide && clearSide.removed),
+    }
+    const stamp = Math.max(tableAt(clearSide), Date.now())
+    for (const key of Object.keys(normCart(other && other.cart))) {
+      if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
+    }
+    for (const key of Object.keys(normCart(clearSide && clearSide.cart))) {
+      if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
+    }
+    return {
+      cart: {},
+      removed: pruneRemoved(rem),
+      hist: Array.isArray(clearSide && clearSide.hist) ? clearSide.hist : [],
+      notes: '',
+      paid: '',
+      waiterId: null,
+      waiterName: null,
+      cleared: true,
+      updatedAt: Math.max(tableAt(clearSide), tableAt(other), stamp),
+    }
+  }
+
   function mergeBusyTables(a, b, preferA) {
     const aAt = tableAt(a)
     const bAt = tableAt(b)
+    // Cobro/vaciar remoto gana aunque el local tenga updatedAt inflado (poll).
+    const aClear = isClearedEmpty(a)
+    const bClear = isClearedEmpty(b)
+    if (aClear || bClear) {
+      let clearSide
+      if (aClear && bClear) clearSide = aAt >= bAt ? a : b
+      else clearSide = aClear ? a : b
+      const other = clearSide === a ? b : a
+      const clearAt = tableAt(clearSide)
+      if (!(cartQty(other) > 0 && tableHasLinesNewerThan(other, clearAt))) {
+        return applyClearedEmpty(clearSide, other)
+      }
+    }
     let newer = a
     let older = b
     if (aAt !== bAt) {
@@ -314,28 +364,6 @@
     } else if (!preferA) {
       newer = b
       older = a
-    }
-    // Vaciar/cobrar: cleared en el lado más nuevo ⇒ carrito vacío (sin resucitar)
-    if (Boolean(newer.cleared) && cartQty(newer) === 0) {
-      const rem = { ...normRemoved(older.removed), ...normRemoved(newer.removed) }
-      const stamp = Math.max(tableAt(newer), Date.now())
-      for (const key of Object.keys(normCart(older.cart))) {
-        if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
-      }
-      for (const key of Object.keys(normCart(newer.cart))) {
-        if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
-      }
-      return {
-        cart: {},
-        removed: pruneRemoved(rem),
-        hist: Array.isArray(newer.hist) ? newer.hist : [],
-        notes: '',
-        paid: '',
-        waiterId: null,
-        waiterName: null,
-        cleared: true,
-        updatedAt: Math.max(aAt, bAt, stamp),
-      }
     }
 
     const merged = mergeCarts(a.cart, b.cart, a.removed, b.removed, aAt, bAt)
@@ -397,6 +425,16 @@
       const rAt = tableAt(R)
 
       if (hasR && hasL) {
+        // Cobro/vaciar cleared: siempre pasar por mergeBusy (no pierda por bump local)
+        if (isClearedEmpty(L) || isClearedEmpty(R)) {
+          const preferLocal =
+            lAt > rAt || (lAt === rAt && opts.preferLocalClear)
+          out[k] = mergeBusyTables(L, R, preferLocal)
+          if (isClearedEmpty(out[k]) && isClearedEmpty(L) && !isClearedEmpty(R)) {
+            keptLocal = true
+          }
+          continue
+        }
         // Mesa vaciada localmente: no dejar que un remoto viejo la rellene
         if (lq === 0 && rq > 0) {
           if (lAt >= rAt || opts.preferLocalClear) {
@@ -409,7 +447,8 @@
         }
         // Remoto vació la mesa (cobro en otro dispositivo)
         if (rq === 0 && lq > 0) {
-          if (rAt >= lAt) {
+          // cleared remoto gana aunque el snapshot local tenga updatedAt más nuevo
+          if (Boolean(R && R.cleared) || rAt >= lAt) {
             out[k] = R
           } else {
             out[k] = L
@@ -432,8 +471,13 @@
           }
           continue
         }
-        // Ambos vacíos
-        if (rAt !== lAt) {
+        // Ambos vacíos — preferir cleared para desasignar camarera en todos
+        if (Boolean(R && R.cleared) && !Boolean(L && L.cleared)) {
+          out[k] = R
+        } else if (Boolean(L && L.cleared) && !Boolean(R && R.cleared)) {
+          out[k] = L
+          keptLocal = true
+        } else if (rAt !== lAt) {
           if (rAt > lAt) out[k] = R
           else {
             out[k] = L

@@ -3760,7 +3760,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-06-sentqty-merge'
+      const TPV_CLIENT_VERSION = '2026-12-06-cobro-cierra-mesa'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -9482,30 +9482,42 @@
             const mActive = normalizeMesa(state.mesa)
             let nextTables = remote.tables && typeof remote.tables === 'object' ? { ...remote.tables } : {}
             if (mActive) {
-              // bump:false — no inventar updatedAt más nuevo que el remoto
-              const live = stampMesa(
-                mActive,
-                {
-                  cart: state.cart,
-                  hist: state.hist,
-                  notes: ($('notes')?.value || state.notes || '').trim(),
-                  paid: $('paid')?.value || '',
-                  removed: state.removed || {},
-                },
-                { bump: false },
-              )
               const remoteMesa = nextTables[mActive]
-              const lq = tableCartQty(live)
-              const rq = tableCartQty(remoteMesa)
-              if ((lq > 0 || rq > 0) && window.CasaTorinoTpvSync?.mergeTables) {
-                const one = window.CasaTorinoTpvSync.mergeTables(
-                  { [mActive]: live },
-                  { [mActive]: remoteMesa || { cart: {}, removed: {}, updatedAt: 0 } },
-                  { preferLocalClear: false },
+              // Cobro/vaciar en otro dispositivo: no resellar el carrito local encima
+              const remoteCleared =
+                remoteMesa &&
+                Boolean(remoteMesa.cleared) &&
+                tableCartQty(remoteMesa) === 0
+              if (remoteCleared) {
+                nextTables[mActive] = remoteMesa
+              } else {
+                // bump:false — no inventar updatedAt más nuevo que el remoto
+                const live = stampMesa(
+                  mActive,
+                  {
+                    cart: state.cart,
+                    hist: state.hist,
+                    notes: ($('notes')?.value || state.notes || '').trim(),
+                    paid: $('paid')?.value || '',
+                    removed: state.removed || {},
+                  },
+                  { bump: false },
                 )
-                nextTables[mActive] = one.tables[mActive] || remoteMesa || live
-              } else if (lq > 0 && !remoteMesa) {
-                nextTables[mActive] = live
+                const lq = tableCartQty(live)
+                const rq = tableCartQty(remoteMesa)
+                if ((lq > 0 || rq > 0) && window.CasaTorinoTpvSync?.mergeTables) {
+                  const one = window.CasaTorinoTpvSync.mergeTables(
+                    { [mActive]: live },
+                    {
+                      [mActive]:
+                        remoteMesa || { cart: {}, removed: {}, updatedAt: 0 },
+                    },
+                    { preferLocalClear: false },
+                  )
+                  nextTables[mActive] = one.tables[mActive] || remoteMesa || live
+                } else if (lq > 0 && !remoteMesa) {
+                  nextTables[mActive] = live
+                }
               }
             }
             const prevJson = JSON.stringify(state.tables)
@@ -9553,6 +9565,8 @@
               const m = normalizeMesa(state.mesa)
               const tables = { ...state.tables }
               if (m) {
+                // bump:false SIEMPRE en snapshot de poll — si no, el local
+                // gana al cobro remoto y revive el carrito fantasma.
                 tables[m] = stampMesa(
                   m,
                   {

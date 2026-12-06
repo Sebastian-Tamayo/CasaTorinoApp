@@ -148,9 +148,64 @@ function mergeHist(newerHist, olderHist) {
   return out.slice(-80)
 }
 
+function isClearedEmpty(t) {
+  return Boolean(t && t.cleared) && cartQty(t) === 0
+}
+
+/** ¿Hay líneas añadidas/editadas DESPUÉS del cobro/vaciar? (reapertura real) */
+function tableHasLinesNewerThan(t, clearAt) {
+  const cut = Math.max(0, Number(clearAt) || 0)
+  for (const line of Object.values(normCart(t && t.cart))) {
+    if (linePresentTs(line, 0) > cut) return true
+  }
+  return false
+}
+
+function applyClearedEmpty(clearSide, other) {
+  const rem = {
+    ...normRemoved(other && other.removed),
+    ...normRemoved(clearSide && clearSide.removed),
+  }
+  const stamp = Math.max(tableAt(clearSide), Date.now())
+  for (const key of Object.keys(normCart(other && other.cart))) {
+    if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
+  }
+  for (const key of Object.keys(normCart(clearSide && clearSide.cart))) {
+    if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
+  }
+  return {
+    cart: {},
+    removed: pruneRemoved(rem),
+    hist: Array.isArray(clearSide && clearSide.hist) ? clearSide.hist : [],
+    notes: '',
+    paid: '',
+    waiterId: null,
+    waiterName: null,
+    cleared: true,
+    updatedAt: Math.max(tableAt(clearSide), tableAt(other), stamp),
+  }
+}
+
 function mergeBusyTables(a, b, preferA) {
   const aAt = tableAt(a)
   const bAt = tableAt(b)
+
+  // Cobro/vaciar: cleared+vacío gana en TODOS los dispositivos, aunque otro
+  // móvil tenga updatedAt inflado (poll/stamp). Solo pierde si el otro lado
+  // tiene líneas con updatedAt > clear (mesa reabierta de verdad).
+  const aClear = isClearedEmpty(a)
+  const bClear = isClearedEmpty(b)
+  if (aClear || bClear) {
+    let clearSide
+    if (aClear && bClear) clearSide = aAt >= bAt ? a : b
+    else clearSide = aClear ? a : b
+    const other = clearSide === a ? b : a
+    const clearAt = tableAt(clearSide)
+    if (!(cartQty(other) > 0 && tableHasLinesNewerThan(other, clearAt))) {
+      return applyClearedEmpty(clearSide, other)
+    }
+  }
+
   let newer = a
   let older = b
   if (aAt !== bAt) {
@@ -159,30 +214,6 @@ function mergeBusyTables(a, b, preferA) {
   } else if (!preferA) {
     newer = b
     older = a
-  }
-
-  // Vaciar/cobrar explícito: el lado más nuevo con cleared gana vacío total
-  // (no dejar que líneas viejas sin tombstone “resuciten”)
-  if (Boolean(newer.cleared) && cartQty(newer) === 0) {
-    const rem = { ...normRemoved(older.removed), ...normRemoved(newer.removed) }
-    const stamp = Math.max(tableAt(newer), Date.now())
-    for (const key of Object.keys(normCart(older.cart))) {
-      if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
-    }
-    for (const key of Object.keys(normCart(newer.cart))) {
-      if (!rem[key] || Number(rem[key]) < stamp) rem[key] = stamp
-    }
-    return {
-      cart: {},
-      removed: pruneRemoved(rem),
-      hist: Array.isArray(newer.hist) ? newer.hist : [],
-      notes: '',
-      paid: '',
-      waiterId: null,
-      waiterName: null,
-      cleared: true,
-      updatedAt: Math.max(aAt, bAt, stamp),
-    }
   }
 
   const merged = mergeCarts(
@@ -234,20 +265,29 @@ function mergeTables(serverTables, incomingTables, preferIncoming) {
     const iAt = tableAt(I)
 
     if (hasI && hasS) {
+      // Vacío cleared (cobro/vaciar) gana frente a carrito, salvo reapertura real
+      if (isClearedEmpty(I) || isClearedEmpty(S)) {
+        out[k] = mergeBusyTables(I, S, preferIncoming)
+        continue
+      }
       if (sq === 0 && iq > 0) {
         out[k] = iAt > sAt ? I : S
         continue
       }
       if (iq === 0 && sq > 0) {
-        // Solo si el vacío es ≥ reciente (no borrar con preferIncoming + stamp viejo)
-        out[k] = iAt >= sAt ? I : S
+        // Vacío entrante ≥ reciente, o cleared explícito
+        out[k] = Boolean(I && I.cleared) || iAt >= sAt ? I : S
         continue
       }
       if (iq > 0 && sq > 0) {
         out[k] = mergeBusyTables(I, S, preferIncoming)
         continue
       }
-      if (iAt !== sAt) {
+      if (Boolean(I && I.cleared) && !Boolean(S && S.cleared)) {
+        out[k] = I
+      } else if (Boolean(S && S.cleared) && !Boolean(I && I.cleared)) {
+        out[k] = S
+      } else if (iAt !== sAt) {
         out[k] = iAt > sAt ? I : S
       } else {
         out[k] = preferIncoming ? I : S
@@ -265,6 +305,8 @@ module.exports = {
   cartQty,
   tablesQty,
   tableAt,
+  isClearedEmpty,
+  tableHasLinesNewerThan,
   mergeCartLine,
   mergeCarts,
   mergeHist,
