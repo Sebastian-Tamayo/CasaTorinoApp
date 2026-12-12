@@ -19,13 +19,16 @@ function normalizeReservaFields(body) {
   if (/^\d{1,2}$/.test(hora)) hora = `${hora.padStart(2, '0')}:00`
   if (/^\d{1,2}:\d{2}:\d{2}$/.test(hora)) hora = hora.slice(0, 5)
   if (!/^\d{2}:\d{2}$/.test(hora)) hora = '14:00'
-  const personas = Math.max(
-    1,
-    Math.min(20, Number(body.personas ?? body.guests ?? body.pax) || 2),
-  )
   const notas = String(body.notas || body.notes || body.comentario || '').trim()
   const rawOrigen = String(body.creadoPor || body.source || body.origen || 'personal').trim()
   const creadoPor = rawOrigen.toLowerCase() === 'web' ? 'web' : rawOrigen || 'personal'
+  // Web pública: máx. 20. Staff (página reservas / force): sin tope práctico.
+  const isWeb = creadoPor === 'web' && !body.force
+  const maxPax = isWeb ? 20 : 999
+  const personas = Math.max(
+    1,
+    Math.min(maxPax, Number(body.personas ?? body.guests ?? body.pax) || 2),
+  )
   return { nombre, telefono, fecha, hora, personas, notas, creadoPor, now }
 }
 
