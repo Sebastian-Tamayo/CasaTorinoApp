@@ -126,18 +126,39 @@ input:focus, select:focus {
   }
 }
 .chip-row, .chip-row { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-/* Personas 1–20: exactamente 2 filas × 10 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.party-free {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+.party-free input[type='number'] {
+  max-width: 7.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+}
+/* Atajos staff (sin tope): fila flexible */
 .chip-row-party {
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
 }
 .chip-row-party .chip {
-  min-width: 0;
-  width: 100%;
+  min-width: 42px;
+  width: auto;
   height: 38px;
   font-size: 0.85rem;
-  padding: 0;
+  padding: 0 0.65rem;
 }
 .chip {
   min-width: 42px; height: 42px; border-radius: 999px;

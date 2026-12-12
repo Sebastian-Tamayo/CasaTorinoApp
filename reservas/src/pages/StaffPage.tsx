@@ -332,8 +332,24 @@ export function StaffPage() {
 
           <div>
             <span className="field-label">Personas</span>
-            <div className="chip-row chip-row-party" aria-label="Número de personas">
-              {Array.from({ length: BUSINESS.maxPartySize }, (_, i) => i + 1).map((n) => (
+            <label className="party-free">
+              <span className="sr-only">Número de personas</span>
+              <input
+                type="number"
+                min={BUSINESS.minPartySize}
+                step={1}
+                inputMode="numeric"
+                value={personas}
+                onChange={(e) => {
+                  const n = Math.floor(Number(e.target.value))
+                  setPersonas(Number.isFinite(n) && n >= 1 ? n : 1)
+                }}
+                required
+                aria-label="Número de personas"
+              />
+            </label>
+            <div className="chip-row chip-row-party" aria-label="Atajos de personas">
+              {BUSINESS.staffQuickPartySizes.map((n) => (
                 <button
                   key={n}
                   type="button"
@@ -344,6 +360,9 @@ export function StaffPage() {
                 </button>
               ))}
             </div>
+            <p className="muted small" style={{ marginTop: 4 }}>
+              Pon el número que haga falta (sin tope de 20).
+            </p>
           </div>
 
           <div className="two-cols">

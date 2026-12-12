@@ -12,9 +12,10 @@ export default async function handler(req, res) {
       const body =
         typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body || {}
 
+      // PUT solo lo usa el staff → sin tope de 20 (grupos grandes)
       const personasRaw = Number(body.personas)
       const personas = Number.isFinite(personasRaw)
-        ? Math.max(1, Math.min(20, personasRaw))
+        ? Math.max(1, Math.min(999, Math.floor(personasRaw)))
         : undefined
       const next = await updateReserva(id, {
         nombre: body.nombre,

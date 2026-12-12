@@ -3651,7 +3651,7 @@
           </div>
           <div class="rq-pax">
             <label for="rqPersonas">Pers.</label>
-            <input id="rqPersonas" name="personas" type="number" min="1" max="20" value="2" required />
+            <input id="rqPersonas" name="personas" type="number" min="1" max="999" value="2" required />
           </div>
         </div>
         <p class="rq-form-hint" id="rqHoraHint">Comida 12:00–15:30 · Cena 19:00–22:30 · reloj o a mano</p>
@@ -3760,7 +3760,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-06-cobro-cierra-mesa'
+      const TPV_CLIENT_VERSION = '2026-12-12-pax-sin-tope'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -9260,7 +9260,7 @@
         const hora = normalizeReservaHora($('rqHora')?.value)
         const personas = Math.max(
           1,
-          Math.min(20, Number($('rqPersonas')?.value) || 2),
+          Math.min(999, Number($('rqPersonas')?.value) || 2),
         )
         const notas = String($('rqNotas')?.value || '').trim()
         if (!nombre) {

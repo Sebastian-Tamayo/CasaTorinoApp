@@ -9,9 +9,9 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-06-cobro-cierra-mesa'
+const required = '2026-12-12-pax-sin-tope'
 const message =
-  'Actualiza — al cobrar, la mesa se cierra en todos los TPV'
+  'Actualiza — reservas sin tope de 20 personas'
 
 function forceInfo() {
   return { required, message }
