@@ -88,10 +88,7 @@ app.post('/api/reservas', (req, res) => {
     hora: String(body.hora || body.time || '14:00').slice(0, 5),
     personas: Math.max(
       1,
-      Math.min(
-        creadoPor === 'web' && !body.force ? 20 : 999,
-        Number(body.personas ?? body.guests ?? body.pax) || 2,
-      ),
+      Math.min(999, Number(body.personas ?? body.guests ?? body.pax) || 2),
     ),
     notas: String(body.notas || body.notes || '').trim(),
     estado: 'confirmada',

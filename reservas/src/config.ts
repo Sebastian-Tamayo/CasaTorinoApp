@@ -5,12 +5,11 @@ export const BUSINESS = {
   address: 'Ctra. Ceares, 67, Gijón',
   phone: '746 082 265',
   whatsapp: '34746082265',
-  /** Tope reserva web pública (cliente). */
-  maxPartySize: 20,
   minPartySize: 1,
+  /** Sin tope de 20 en ningún canal (staff / web / TPV). */
+  maxPartySize: 999,
   /**
-   * Staff (página reservas): sin tope práctico — el trabajador pone el nº que haga falta.
-   * Chips rápidos 1–12; el resto con el input numérico.
+   * Staff: chips rápidos; el resto con el input numérico libre.
    */
   staffQuickPartySizes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12] as const,
 } as const

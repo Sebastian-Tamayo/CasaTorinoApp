@@ -22,12 +22,10 @@ function normalizeReservaFields(body) {
   const notas = String(body.notas || body.notes || body.comentario || '').trim()
   const rawOrigen = String(body.creadoPor || body.source || body.origen || 'personal').trim()
   const creadoPor = rawOrigen.toLowerCase() === 'web' ? 'web' : rawOrigen || 'personal'
-  // Web pública: máx. 20. Staff (página reservas / force): sin tope práctico.
-  const isWeb = creadoPor === 'web' && !body.force
-  const maxPax = isWeb ? 20 : 999
+  // Sin tope de 20: staff, web pública y TPV (techo práctico 999).
   const personas = Math.max(
     1,
-    Math.min(maxPax, Number(body.personas ?? body.guests ?? body.pax) || 2),
+    Math.min(999, Number(body.personas ?? body.guests ?? body.pax) || 2),
   )
   return { nombre, telefono, fecha, hora, personas, notas, creadoPor, now }
 }

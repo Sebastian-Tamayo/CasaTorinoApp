@@ -361,7 +361,7 @@ export function StaffPage() {
               ))}
             </div>
             <p className="muted small" style={{ marginTop: 4 }}>
-              Sin límite: pon el número que haga falta (grupos grandes incluidos).
+              Pon el número que haga falta (sin tope de 20).
             </p>
           </div>
 
