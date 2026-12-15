@@ -207,7 +207,8 @@ module.exports = async function handler(req, res) {
       const wd = madridWeekday(now)
       const { day: madridDay } = madridParts(now)
       informes = { weekly: null, monthly: null }
-      if (wd === 'Mon') {
+      // Semanal programado: lunes (ambos crons) + martes catch-up
+      if (wd === 'Mon' || wd === 'Tue') {
         informes.weekly = await maybeTriggerWeeklyMondayBackup(now)
       }
       if (madridDay === 1) {
