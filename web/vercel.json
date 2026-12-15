@@ -24,7 +24,7 @@
     },
     {
       "path": "/api/ops-daily-purge",
-      "schedule": "0 9 * * *"
+      "schedule": "0 13 * * *"
     }
   ],
   "headers": [
