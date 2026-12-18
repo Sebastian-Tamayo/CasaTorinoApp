@@ -1,12 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import {
-  ERP_AUTH_CONFIG_HINT,
-  ensureSupabaseErpUser,
-} from "@/lib/erp-supabase-session";
+import { resolveErpAuditUserId } from "@/lib/erp-audit-user";
 import { getErpServiceClient, requireErpDataAccess } from "@/lib/erp-data-access";
-import { createClient } from "@/lib/supabase/server";
 import { parseDecimal, round2 } from "@/lib/fiscal";
 import { mesActualKey, parseMesKey } from "@/lib/meses";
 import type { Empleado } from "@/types/database";
@@ -124,13 +120,8 @@ export async function liquidarMes(): Promise<LiquidarState> {
   if (denied) return { error: denied.error };
 
   const admin = await getErpServiceClient();
-  const user = (await ensureSupabaseErpUser()) ?? null;
-  if (!user) {
-    return {
-      error: `No hay sesión Supabase para registrar gastos de nómina. ${ERP_AUTH_CONFIG_HINT}`,
-    };
-  }
-  const supabaseGastos = await createClient();
+  const audit = await resolveErpAuditUserId(admin);
+  if ("error" in audit) return { error: audit.error };
 
   const mesKey = mesActualKey();
   const { year, monthIndex } = parseMesKey(mesKey);
@@ -177,7 +168,7 @@ export async function liquidarMes(): Promise<LiquidarState> {
       return { error: `Nómina ${emp.nombre}: ${nominaError.message}` };
     }
 
-    const { error: gastoError } = await supabaseGastos.from("gastos").insert({
+    const { error: gastoError } = await admin.from("gastos").insert({
       importe: costeTotal,
       concepto: `Nómina ${emp.nombre} · ${mesLabel}`,
       categoria: "Nóminas y SS",
@@ -185,7 +176,7 @@ export async function liquidarMes(): Promise<LiquidarState> {
       proveedor_nombre: null,
       base_imponible: costeTotal,
       porcentaje_iva: 0,
-      user_id: user.id,
+      user_id: audit.userId,
     });
 
     if (gastoError) {
