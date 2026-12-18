@@ -1,9 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  ERP_AUTH_CONFIG_HINT,
+  ensureSupabaseErpUser,
+} from "@/lib/erp-supabase-session";
+import { getErpServiceClient, requireErpDataAccess } from "@/lib/erp-data-access";
 import { createClient } from "@/lib/supabase/server";
 import { parseDecimal, round2 } from "@/lib/fiscal";
 import { mesActualKey, parseMesKey } from "@/lib/meses";
+import type { Empleado } from "@/types/database";
 
 export type EmpleadoFormState = {
   error?: string;
@@ -22,6 +28,24 @@ function revalidateRrhh() {
   revalidatePath("/gestion/historial");
   revalidatePath("/gestion/fiscal");
   revalidatePath("/gestion/proveedores");
+}
+
+export async function listEmpleadosActivos(): Promise<{
+  empleados?: Empleado[];
+  error?: string;
+}> {
+  const denied = await requireErpDataAccess();
+  if (denied) return { error: denied.error };
+
+  const supabase = await getErpServiceClient();
+  const { data, error } = await supabase
+    .from("empleados")
+    .select("*")
+    .eq("activo", true)
+    .order("nombre");
+
+  if (error) return { error: error.message };
+  return { empleados: (data as Empleado[]) ?? [] };
 }
 
 export async function upsertEmpleado(
@@ -56,12 +80,10 @@ export async function upsertEmpleado(
     return { error: "Retención IRPF no válida." };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Sesión caducada." };
+  const denied = await requireErpDataAccess();
+  if (denied) return { error: denied.error };
 
+  const supabase = await getErpServiceClient();
   const payload = {
     nombre,
     puesto,
@@ -82,12 +104,10 @@ export async function upsertEmpleado(
 }
 
 export async function deleteEmpleado(id: string): Promise<EmpleadoFormState> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Sesión caducada." };
+  const denied = await requireErpDataAccess();
+  if (denied) return { error: denied.error };
 
+  const supabase = await getErpServiceClient();
   const { error } = await supabase
     .from("empleados")
     .update({ activo: false })
@@ -100,11 +120,17 @@ export async function deleteEmpleado(id: string): Promise<EmpleadoFormState> {
 
 /** Liquida nóminas del mes actual: nominas_pagadas + gasto 'Nóminas y SS' */
 export async function liquidarMes(): Promise<LiquidarState> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { error: "Sesión caducada." };
+  const denied = await requireErpDataAccess();
+  if (denied) return { error: denied.error };
+
+  const admin = await getErpServiceClient();
+  const user = (await ensureSupabaseErpUser()) ?? null;
+  if (!user) {
+    return {
+      error: `No hay sesión Supabase para registrar gastos de nómina. ${ERP_AUTH_CONFIG_HINT}`,
+    };
+  }
+  const supabaseGastos = await createClient();
 
   const mesKey = mesActualKey();
   const { year, monthIndex } = parseMesKey(mesKey);
@@ -114,7 +140,7 @@ export async function liquidarMes(): Promise<LiquidarState> {
     year: "numeric",
   });
 
-  const { data: empleados, error: empError } = await supabase
+  const { data: empleados, error: empError } = await admin
     .from("empleados")
     .select("*")
     .eq("activo", true);
@@ -135,7 +161,7 @@ export async function liquidarMes(): Promise<LiquidarState> {
     const neto = round2(bruto - irpf);
     const costeTotal = round2(bruto + ss);
 
-    const { error: nominaError } = await supabase.from("nominas_pagadas").insert({
+    const { error: nominaError } = await admin.from("nominas_pagadas").insert({
       empleado_id: emp.id,
       mes_anio: mesAnio,
       importe_neto: neto,
@@ -151,7 +177,7 @@ export async function liquidarMes(): Promise<LiquidarState> {
       return { error: `Nómina ${emp.nombre}: ${nominaError.message}` };
     }
 
-    const { error: gastoError } = await supabase.from("gastos").insert({
+    const { error: gastoError } = await supabaseGastos.from("gastos").insert({
       importe: costeTotal,
       concepto: `Nómina ${emp.nombre} · ${mesLabel}`,
       categoria: "Nóminas y SS",
