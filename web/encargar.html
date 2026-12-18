@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Encargar comida · Casa Torino</title>
+  <meta name="description" content="Encarga comida para llevar en Casa Torino, Gijón." />
+  <meta name="theme-color" content="#fff8e8" />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .reserve-page { max-width: 480px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .reserve-page h1 { font-family: 'Playfair Display', Georgia, serif; font-size: 1.85rem; margin: .5rem 0 .35rem; }
+    .reserve-page .lead { color: var(--muted); margin-bottom: 1.25rem; }
+    .reserve-page label { display: block; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: .75rem 0 .35rem; }
+    .reserve-page input, .reserve-page select, .reserve-page textarea {
+      width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--card); padding: .65rem 1rem; font: inherit; font-weight: 600;
+      color: var(--ink); color-scheme: light;
+    }
+    .reserve-page input[type="time"] { min-height: 52px; font-size: 1.05rem; font-weight: 700; }
+    .reserve-page textarea { min-height: 100px; resize: vertical; }
+    .reserve-page .actions { display: grid; gap: .65rem; margin-top: 1.25rem; }
+    .reserve-page .msg { margin-top: 1rem; padding: .85rem 1rem; border-radius: 14px; font-weight: 650; font-size: .92rem; }
+    .reserve-page .msg.ok { background: rgba(16,185,129,.12); color: #047857; }
+    .reserve-page .msg.ok.success-panel {
+      padding: 1.25rem 1.1rem; font-size: 1rem; border: 2px solid rgba(16,185,129,.35);
+    }
+    .reserve-page .msg.ok.success-panel strong { display: block; font-size: 1.12rem; margin-bottom: .45rem; }
+    .reserve-page .msg.err { background: rgba(220,38,38,.1); color: var(--red); }
+    .reserve-page .cap { font-size: .82rem; color: var(--muted); font-weight: 600; margin-top: .35rem; }
+    .top-back { display: inline-flex; gap: .4rem; align-items: center; color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; margin-bottom: .75rem; }
+    .top-back:hover { color: var(--gold-2); }
+    .reserve-page .alt-link { margin-top: 1rem; text-align: center; font-size: .9rem; font-weight: 600; }
+    .reserve-page .alt-link a { color: var(--gold-2); }
+    .reserve-page .btn-ghost {
+      margin-top: .85rem; width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line);
+      background: var(--card); font: inherit; font-weight: 700; color: var(--ink); cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <main class="reserve-page">
+    <a class="top-back" href="index.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
+    <img src="assets/logo.jpg" alt="Casa Torino" width="72" height="72" style="border-radius:50%;border:2px solid var(--gold);object-fit:cover" />
+    <h1>Encargar comida</h1>
+    <p class="lead">Para llevar o recoger en local. Indica qué quieres y cuándo pasas.</p>
+
+    <form id="form" novalidate>
+      <label for="nombre">Nombre</label>
+      <input id="nombre" name="nombre" required autocomplete="name" maxlength="80" />
+
+      <label for="telefono">Teléfono (recomendado)</label>
+      <input id="telefono" name="telefono" type="tel" autocomplete="tel" maxlength="20" />
+
+      <label for="notas">Qué encargas *</label>
+      <textarea id="notas" name="notas" required maxlength="400" placeholder="Ej. 2 bandejas paisa, tamales…"></textarea>
+
+      <label for="fecha">Fecha de recogida</label>
+      <input id="fecha" name="fecha" type="date" required />
+
+      <label for="hora">Hora aproximada</label>
+      <input id="hora" name="hora" type="time" required step="300" />
+      <p class="cap">Horario habitual de cocina: comida y cena. Si dudas, llama o WhatsApp.</p>
+
+      <label for="personas">Raciones / personas</label>
+      <input id="personas" name="personas" type="number" min="1" max="999" value="2" required />
+
+      <div class="actions">
+        <button class="btn btn-gold" id="submitBtn" type="submit"><i class="fa-solid fa-bag-shopping"></i> Confirmar encargo</button>
+        <a class="btn btn-outline" href="https://wa.me/34746082265?text=Hola%2C%20quiero%20encargar%20comida%20en%20Casa%20Torino" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp"></i> WhatsApp</a>
+      </div>
+    </form>
+
+    <div id="msg" class="msg" hidden role="status" aria-live="assertive"></div>
+
+    <p class="alt-link">¿Vienes a comer en mesa? <a href="reservar.html">Reservar mesa</a></p>
+  </main>
+
+  <script>
+    (() => {
+      const API = 'https://reservas-casatorino.vercel.app/api/encargos'
+      const form = document.getElementById('form')
+      const msg = document.getElementById('msg')
+      const submitBtn = document.getElementById('submitBtn')
+      const fecha = document.getElementById('fecha')
+      const horaInput = document.getElementById('hora')
+      let sending = false
+
+      function madridDay() {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Europe/Madrid',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+        }).format(new Date())
+      }
+
+      function normalizeHora(raw) {
+        let h = String(raw || '').trim()
+        if (/^\d{1,2}$/.test(h)) h = `${h.padStart(2, '0')}:00`
+        if (/^\d{1,2}:\d{2}:\d{2}$/.test(h)) h = h.slice(0, 5)
+        if (!/^\d{2}:\d{2}$/.test(h)) return ''
+        return h
+      }
+
+      fecha.min = madridDay()
+      fecha.value = madridDay()
+      horaInput.value = '14:00'
+
+      function showError(text) {
+        form.hidden = false
+        msg.className = 'msg err'
+        msg.textContent = text
+        msg.hidden = false
+        msg.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+
+      function showSuccess(codigo) {
+        form.hidden = true
+        msg.className = 'msg ok success-panel'
+        msg.innerHTML =
+          '<strong>Ha realizado su encargo correctamente.</strong>' +
+          (codigo ? ` Referencia <strong>${codigo}</strong>.` : '') +
+          ' Te confirmaremos por teléfono si hace falta.' +
+          '<button type="button" class="btn-ghost" id="otroEncargo">Hacer otro encargo</button>'
+        msg.hidden = false
+        msg.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        document.getElementById('otroEncargo')?.addEventListener('click', () => {
+          form.hidden = false
+          msg.hidden = true
+          form.reset()
+          fecha.value = madridDay()
+          horaInput.value = '14:00'
+        })
+      }
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        if (sending) return
+        msg.hidden = true
+
+        const hora = normalizeHora(horaInput.value)
+        const payload = {
+          nombre: document.getElementById('nombre').value.trim(),
+          telefono: document.getElementById('telefono').value.trim(),
+          fecha: fecha.value,
+          hora: hora || '14:00',
+          personas: Number(document.getElementById('personas').value) || 1,
+          notas: document.getElementById('notas').value.trim(),
+          creadoPor: 'web',
+        }
+
+        if (!payload.nombre) {
+          showError('El nombre es obligatorio.')
+          return
+        }
+        if (!payload.notas) {
+          showError('Indica qué encargas (comida / detalle).')
+          return
+        }
+
+        sending = true
+        submitBtn.disabled = true
+        const prevHtml = submitBtn.innerHTML
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Enviando…'
+
+        try {
+          const r = await fetch(API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          })
+          const data = await r.json().catch(() => ({}))
+          if (!r.ok) throw new Error(data.error || 'No se pudo enviar el encargo')
+          showSuccess(data.codigo || '')
+        } catch (err) {
+          showError(err.message || 'Error al enviar el encargo')
+        } finally {
+          sending = false
+          submitBtn.disabled = false
+          submitBtn.innerHTML = prevHtml
+        }
+      })
+    })()
+  </script>
+</body>
+</html>
