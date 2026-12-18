@@ -910,7 +910,7 @@
       }
     }
 
-    /* Aviso reserva web → TPV (amarillo, encima de recogidas cocina) */
+    /* Aviso reserva web → TPV (amarillo); encargo staff → cian (distinto) */
     .reserva-alert {
       position: fixed;
       left: max(.85rem, env(safe-area-inset-left, 0px));
@@ -939,7 +939,14 @@
       cursor: pointer;
       font-weight: 800;
     }
+    .reserva-card.encargo {
+      border-color: #7dd3fc;
+      background: linear-gradient(135deg, #0369a1, #0284c7 45%, #0ea5e9);
+      color: #ecfeff;
+      animation: encargoBlink 1s ease-in-out infinite;
+    }
     .reserva-card i { font-size: 1.2rem; color: #fef08a; flex: 0 0 auto; }
+    .reserva-card.encargo i { color: #e0f2fe; }
     .reserva-card strong { display: block; font-size: 1.05rem; letter-spacing: .01em; }
     .reserva-card span { display: block; font-size: .74rem; font-weight: 700; opacity: .92; }
     .reserva-card .x {
@@ -950,6 +957,10 @@
     @keyframes reservaBlink {
       0%, 100% { filter: brightness(1); box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 0 0 rgba(250,204,21,.55); }
       50% { filter: brightness(1.2); box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 0 6px rgba(250,204,21,.38); }
+    }
+    @keyframes encargoBlink {
+      0%, 100% { filter: brightness(1); box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 0 0 rgba(14,165,233,.55); }
+      50% { filter: brightness(1.15); box-shadow: 0 14px 40px rgba(0,0,0,.45), 0 0 0 6px rgba(14,165,233,.4); }
     }
     body.tpv-locked .reserva-alert { display: none !important; }
     body.check-open .reserva-alert {
@@ -3621,10 +3632,10 @@
         </button>
         <h3 id="reservasQuickModalTitle">Reservas</h3>
       </div>
-      <p class="sub">Resumen rápido · mismo listado que la app de personal</p>
+      <p class="sub">Resumen rápido · app completa: elige reserva o encargo</p>
       <div class="reservas-quick-actions">
         <a class="btn-open-reservas" id="reservasQuickOpenApp" href="https://reservas-casatorino.vercel.app/" target="_blank" rel="noopener">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir app completa
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir app (reserva / encargo)
         </a>
         <button type="button" class="btn-refresh-reservas" id="reservasQuickRefresh">
           <i class="fa-solid fa-rotate"></i> Actualizar
@@ -3760,7 +3771,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-12-pax-sin-tope'
+      const TPV_CLIENT_VERSION = '2026-12-18-encargos-alert'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -9826,17 +9837,25 @@
         box.innerHTML = list
           .map((a) => {
             const id = String(a.id || '').replace(/"/g, '')
+            const isEncargo = String(a.kind || '').toLowerCase() === 'encargo'
             const title = String(
               a.message ||
-                `Se ha hecho una reserva · ${a.nombre || '?'} · ${a.fecha || ''} ${a.hora || ''} · ${a.personas || '?'}p`,
+                (isEncargo
+                  ? `Nuevo encargo · ${a.nombre || '?'} · ${a.fecha || ''} ${a.hora || ''} · ${a.personas || '?'}p`
+                  : `Se ha hecho una reserva · ${a.nombre || '?'} · ${a.fecha || ''} ${a.hora || ''} · ${a.personas || '?'}p`),
             ).replace(/</g, '&lt;')
+            const detail = a.notas ? String(a.notas).replace(/</g, '&lt;') : ''
             const sub = String(
-              a.codigo
-                ? `${a.codigo} · toca para confirmar`
-                : 'Reserva web · toca para confirmar',
+              isEncargo
+                ? `${a.codigo || 'Encargo'}${detail ? ` · ${detail}` : ''} · toca para confirmar`
+                : a.codigo
+                  ? `${a.codigo} · toca para confirmar`
+                  : 'Reserva web · toca para confirmar',
             ).replace(/</g, '&lt;')
-            return `<div class="reserva-card" data-reserva-alert="${id}" role="button" tabindex="0">
-              <i class="fa-solid fa-calendar-check"></i>
+            const icon = isEncargo ? 'fa-bag-shopping' : 'fa-calendar-check'
+            const cardClass = isEncargo ? 'reserva-card encargo' : 'reserva-card'
+            return `<div class="${cardClass}" data-reserva-alert="${id}" role="button" tabindex="0">
+              <i class="fa-solid ${icon}"></i>
               <div>
                 <strong>${title}</strong>
                 <span>${sub}</span>

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
 const dataFile = path.join(root, 'data', 'reservas.json')
+const encargosFile = path.join(root, 'data', 'encargos.json')
 const staffFile = path.join(__dirname, 'staff.json')
 const distDir = path.join(root, 'dist')
 const PORT = Number(process.env.PORT || 8787)
@@ -24,8 +25,17 @@ function writeReservas(items) {
   fs.writeFileSync(dataFile, JSON.stringify(items, null, 2))
 }
 
+function writeEncargos(items) {
+  fs.mkdirSync(path.dirname(encargosFile), { recursive: true })
+  fs.writeFileSync(encargosFile, JSON.stringify(items, null, 2))
+}
+
 function makeCodigo() {
   return `CT-${Math.floor(1000 + Math.random() * 9000)}`
+}
+
+function makeEncargoCodigo() {
+  return `EC-${Math.floor(1000 + Math.random() * 9000)}`
 }
 
 function makeId() {
@@ -153,6 +163,93 @@ app.patch('/api/reservas/:id', (req, res) => {
     updatedAt: new Date().toISOString(),
   }
   writeReservas(items)
+  res.json(items[idx])
+})
+
+app.get('/api/encargos', (_req, res) => {
+  const items = readJson(encargosFile, [])
+  items.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+  res.json(items)
+})
+
+app.post('/api/encargos', (req, res) => {
+  const body = req.body || {}
+  if (!body.nombre || !String(body.nombre).trim()) {
+    return res.status(400).json({ error: 'Nombre obligatorio' })
+  }
+  const notas = String(body.notas || body.notes || body.detalle || '').trim()
+  if (!notas) {
+    return res.status(400).json({ error: 'Indica qué encargan (comida / detalle)' })
+  }
+  const now = new Date().toISOString()
+  const rawOrigen = String(body.creadoPor || body.source || body.origen || 'personal').trim()
+  const creadoPor = rawOrigen.toLowerCase() === 'web' ? 'web' : rawOrigen || 'personal'
+  const item = {
+    id: makeId(),
+    codigo: makeEncargoCodigo(),
+    kind: 'encargo',
+    nombre: String(body.nombre || body.name || '').trim(),
+    telefono: String(body.telefono || body.phone || body.tel || '').trim(),
+    fecha: String(body.fecha || body.date || now.slice(0, 10)).slice(0, 10),
+    hora: String(body.hora || body.time || '14:00').slice(0, 5),
+    personas: Math.max(
+      1,
+      Math.min(999, Number(body.personas ?? body.guests ?? body.pax ?? body.raciones) || 1),
+    ),
+    notas,
+    estado: 'confirmada',
+    createdAt: now,
+    updatedAt: now,
+    creadoPor,
+  }
+  const items = readJson(encargosFile, [])
+  items.unshift(item)
+  writeEncargos(items)
+
+  const alertsFile = path.join(root, 'data', 'tpv-reserva-alerts.json')
+  const alerts = readJson(alertsFile, [])
+  alerts.unshift({
+    id: item.id,
+    kind: 'encargo',
+    encargoId: item.id,
+    codigo: item.codigo,
+    nombre: item.nombre,
+    telefono: item.telefono,
+    fecha: item.fecha,
+    hora: item.hora,
+    personas: item.personas,
+    notas: item.notas,
+    message: `Nuevo encargo · ${item.nombre} · ${item.fecha} ${item.hora} · ${item.personas}p`,
+    createdAt: now,
+  })
+  fs.mkdirSync(path.dirname(alertsFile), { recursive: true })
+  fs.writeFileSync(alertsFile, JSON.stringify(alerts.slice(0, 30), null, 2))
+
+  res.status(201).json(item)
+})
+
+app.put('/api/encargos/:id', (req, res) => {
+  const items = readJson(encargosFile, [])
+  const idx = items.findIndex((r) => r.id === req.params.id)
+  if (idx < 0) return res.status(404).json({ error: 'Encargo no encontrado' })
+  const patch = req.body || {}
+  const personasRaw = Number(patch.personas)
+  const personas = Number.isFinite(personasRaw)
+    ? Math.max(1, Math.min(999, Math.floor(personasRaw)))
+    : undefined
+  items[idx] = {
+    ...items[idx],
+    ...('nombre' in patch ? { nombre: patch.nombre } : {}),
+    ...('telefono' in patch ? { telefono: patch.telefono } : {}),
+    ...('fecha' in patch ? { fecha: patch.fecha } : {}),
+    ...('hora' in patch ? { hora: patch.hora } : {}),
+    ...(personas != null ? { personas } : {}),
+    ...('notas' in patch ? { notas: patch.notas } : {}),
+    ...('estado' in patch ? { estado: patch.estado } : {}),
+    kind: 'encargo',
+    updatedAt: new Date().toISOString(),
+  }
+  writeEncargos(items)
   res.json(items[idx])
 })
 

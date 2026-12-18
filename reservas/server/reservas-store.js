@@ -6,7 +6,8 @@
  *   SUPABASE_URL
  *   SUPABASE_SERVICE_ROLE_KEY  (o SUPABASE_SECRET_KEY / SUPABASE_ANON_KEY)
  *
- * Claves ops_kv: `reservas` · `tpvReservaAlerts`
+ * Claves ops_kv: `reservas` · `encargos` · `tpvReservaAlerts`
+ * Encargos es paralelo a reservas (no migra ni mezcla datos existentes).
  */
 function cleanToken(raw) {
   let t = String(raw || '').trim()
@@ -31,12 +32,15 @@ const SUPABASE_KEY = cleanToken(
 )
 
 const ITEM_KEY = 'reservas'
+const ENCARGOS_KEY = 'encargos'
 const ALERTS_KEY = 'tpvReservaAlerts'
 const ALERTS_MAX = 30
 const ALERT_TTL_MS = 24 * 60 * 60 * 1000
 
 /** @type {null | { items: any[], updatedAt: number }} */
 let memory = null
+/** @type {null | { items: any[], updatedAt: number }} */
+let encargosMemory = null
 /** TTL memoria instancia warm — menos lecturas ops_kv en poll staff. */
 const MEMORY_TTL_MS = 4000
 
@@ -276,6 +280,74 @@ export async function updateReserva(id, patch) {
   const next = items.slice()
   next[idx] = nextItem
   await saveItems(next)
+  return mapItem(nextItem)
+}
+
+/* ─── Encargos (store paralelo; no toca `reservas`) ─── */
+
+async function readEncargoItems() {
+  const value = await readOpsKey(ENCARGOS_KEY)
+  if (Array.isArray(value)) return value
+  if (value && Array.isArray(value.items)) return value.items
+  return []
+}
+
+async function writeEncargoItems(items) {
+  await writeOpsKey(ENCARGOS_KEY, { items, updatedAt: Date.now() })
+}
+
+async function loadEncargoItems() {
+  if (
+    encargosMemory &&
+    Array.isArray(encargosMemory.items) &&
+    Date.now() - Number(encargosMemory.updatedAt || 0) < MEMORY_TTL_MS
+  ) {
+    return encargosMemory.items
+  }
+  const items = await readEncargoItems()
+  encargosMemory = { items, updatedAt: Date.now() }
+  return items
+}
+
+async function saveEncargoItems(items) {
+  encargosMemory = { items, updatedAt: Date.now() }
+  await writeEncargoItems(items)
+  return items
+}
+
+export async function listEncargos() {
+  const items = await loadEncargoItems()
+  return items.map(mapItem)
+}
+
+export async function createEncargo(item) {
+  const items = await loadEncargoItems()
+  const next = [item, ...items]
+  await saveEncargoItems(next)
+  return mapItem(item)
+}
+
+export async function updateEncargo(id, patch) {
+  const items = await loadEncargoItems()
+  const idx = items.findIndex((r) => r.id === id || r._id === id)
+  if (idx < 0) return null
+  const current = items[idx]
+  const clean = Object.fromEntries(
+    Object.entries(patch || {}).filter(([, v]) => v !== undefined),
+  )
+  const nextItem = {
+    ...current,
+    ...clean,
+    id: current.id || id,
+    codigo: current.codigo,
+    kind: 'encargo',
+    createdAt: current.createdAt,
+    creadoPor: current.creadoPor,
+    updatedAt: new Date().toISOString(),
+  }
+  const next = items.slice()
+  next[idx] = nextItem
+  await saveEncargoItems(next)
   return mapItem(nextItem)
 }
 

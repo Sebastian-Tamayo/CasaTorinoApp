@@ -98,6 +98,84 @@ h1, h2, .brand strong {
   display: flex; align-items: center; justify-content: space-between;
   gap: 0.75rem; margin-bottom: 0.75rem;
 }
+.section-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+/* Elección Reserva / Encargo tras el PIN */
+.mode-grid {
+  display: grid;
+  gap: 0.85rem;
+}
+.mode-card {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.15rem 1.1rem;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  text-decoration: none;
+  color: var(--text);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.mode-card:active { transform: scale(0.98); }
+.mode-card strong {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 1.35rem;
+  color: var(--gold);
+}
+.mode-card span:last-child {
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+.mode-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.15rem;
+}
+.mode-reservas .mode-icon {
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--gold);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+.mode-encargos {
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.mode-encargos .mode-icon {
+  background: rgba(14, 165, 233, 0.18);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.4);
+}
+.mode-encargos strong { color: #7dd3fc; }
+.mode-encargos:hover {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 165, 233, 0.08);
+}
+
+.btn-encargo {
+  background: linear-gradient(135deg, #0ea5e9, #0369a1);
+  color: #ecfeff;
+}
+.chip-encargo.chip-on,
+.chip.chip-encargo {
+  background: linear-gradient(135deg, #0ea5e9, #0369a1);
+  color: #ecfeff;
+  border-color: transparent;
+}
+.res-item-encargo {
+  border-color: rgba(56, 189, 248, 0.22);
+}
+.page-encargos h1,
+.page-encargos h2 {
+  color: #7dd3fc;
+}
 
 .quick-form, .quick-form { display: grid; gap: 0.8rem; }
 label, .field-label, .field-label {
