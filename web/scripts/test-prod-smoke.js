@@ -436,6 +436,33 @@ try {
   fail('reserva-web-hora-libre', err)
 }
 
+// —— 8e) Encargos: store paralelo + UI elección + aviso TPV color distinto ——
+try {
+  const store = fs.readFileSync(path.join(root, '../reservas/server/reservas-store.js'), 'utf8')
+  assert.ok(store.includes("ENCARGOS_KEY = 'encargos'"))
+  assert.ok(store.includes('listEncargos') && store.includes('createEncargo'))
+  assert.ok(store.includes("ITEM_KEY = 'reservas'"), 'reservas key intacta')
+  const apiEnc = fs.readFileSync(path.join(root, '../reservas/api/encargos.js'), 'utf8')
+  assert.ok(apiEnc.includes("kind: 'encargo'"))
+  assert.ok(apiEnc.includes('pushTpvReservaAlert'))
+  assert.ok(apiEnc.includes("kind: 'encargo'"))
+  const app = fs.readFileSync(path.join(root, '../reservas/src/App.tsx'), 'utf8')
+  assert.ok(app.includes('HomePage') && app.includes('/encargos') && app.includes('/reservas'))
+  const home = fs.readFileSync(path.join(root, '../reservas/src/pages/HomePage.tsx'), 'utf8')
+  assert.ok(home.includes('mode-encargos') && home.includes('mode-reservas'))
+  const encPage = fs.readFileSync(path.join(root, '../reservas/src/pages/EncargosPage.tsx'), 'utf8')
+  assert.ok(encPage.includes('Qué encargan') && encPage.includes('createEncargo'))
+  const tpv = fs.readFileSync(path.join(root, 'tpv.html'), 'utf8')
+  assert.ok(tpv.includes('reserva-card.encargo') || tpv.includes("reserva-card encargo"))
+  assert.ok(tpv.includes("kind") && tpv.includes("'encargo'"))
+  assert.ok(tpv.includes('encargoBlink') || tpv.includes('fa-bag-shopping'))
+  const sql014 = fs.readFileSync(path.join(root, 'supabase/014_ops_kv_encargos_read.sql'), 'utf8')
+  assert.ok(sql014.includes("key = 'encargos'"))
+  ok('reservas-encargos-paralelo')
+} catch (err) {
+  fail('reservas-encargos-paralelo', err)
+}
+
 // —— 9) Force update apunta a /tpv.html ——
 try {
   const html = fs.readFileSync(path.join(root, 'tpv.html'), 'utf8')

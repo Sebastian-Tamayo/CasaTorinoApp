@@ -19,6 +19,9 @@ export const BUSINESS = {
  */
 export const ONLINE_API_BASE = '/api/reservas'
 
+/** Encargos de comida — store paralelo (ops_kv `encargos`). */
+export const ENCARGOS_API_BASE = '/api/encargos'
+
 /**
  * PIN común del personal de reservas (alineado con hub interno).
  * Override build: VITE_STAFF_PIN en Vercel (proyecto reservas).
@@ -47,4 +50,11 @@ export const STATUS_LABELS: Record<import('./types').ReservationStatus, string> 
   cancelada: 'Cancelada',
   completada: 'Hecha',
   no_show: 'No vino',
+}
+
+export const ENCARGO_STATUS_LABELS: Record<import('./types').ReservationStatus, string> = {
+  confirmada: 'Pendiente',
+  cancelada: 'Anulado',
+  completada: 'Entregado',
+  no_show: 'No recogió',
 }

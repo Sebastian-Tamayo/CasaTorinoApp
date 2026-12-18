@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../auth'
 import { BUSINESS, STATUS_LABELS } from '../config'
 import {
   createReservation,
-  fetchStaffDirectory,
   listReservations,
   updateReservation,
   updateReservationStatus,
 } from '../lib/api'
 import { startReservasLive } from '../lib/reservasLive'
-import type { Reservation, ReservationStatus, StaffUser } from '../types'
+import type { Reservation, ReservationStatus } from '../types'
 
 function todayISO() {
   const d = new Date()
@@ -62,10 +62,7 @@ function isServicioHora(hm: string) {
 }
 
 export function StaffPage() {
-  const { user, loading, login } = useAuth()
-  const [directory, setDirectory] = useState<StaffUser[]>([])
-  const [staffId, setStaffId] = useState('lorena')
-  const [pin, setPin] = useState('')
+  const { user, loading } = useAuth()
   const [items, setItems] = useState<Reservation[]>([])
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingCodigo, setEditingCodigo] = useState<string | null>(null)
@@ -79,13 +76,6 @@ export function StaffPage() {
   const [flash, setFlash] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [soloHoy, setSoloHoy] = useState(true)
-
-  useEffect(() => {
-    void fetchStaffDirectory().then((list) => {
-      setDirectory(list)
-      if (list[0]) setStaffId(list[0].id)
-    })
-  }, [])
 
   async function refresh() {
     setItems(await listReservations())
@@ -167,17 +157,6 @@ export function StaffPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  async function onLogin(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    try {
-      await login(staffId, pin)
-      setPin('')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo entrar')
-    }
-  }
-
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
@@ -242,48 +221,7 @@ export function StaffPage() {
     )
   }
 
-  if (!user) {
-    return (
-      <main className="page">
-        <div className="card login-box">
-          <img src="/logo.jpg" alt="Casa Torino" />
-          <h1>Reservas Casa Torino</h1>
-          <p className="muted">Elige tu nombre y escribe el PIN</p>
-          {error && <div className="alert alert-error">{error}</div>}
-          <form className="quick-form" onSubmit={(e) => void onLogin(e)}>
-            <label>
-              Quién eres
-              <select value={staffId} onChange={(e) => setStaffId(e.target.value)}>
-                {directory.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              PIN
-              <input
-                type="password"
-                inputMode="numeric"
-                value={pin}
-                onChange={(e) => setPin(e.target.value)}
-                placeholder="PIN (4 dígitos)"
-                autoComplete="current-password"
-                required
-              />
-            </label>
-            <button className="btn btn-gold btn-lg" type="submit">
-              Entrar
-            </button>
-          </form>
-          <p className="muted small" style={{ marginTop: '0.75rem' }}>
-            Mismo PIN que Gestión interna (hub).
-          </p>
-        </div>
-      </main>
-    )
-  }
+  if (!user) return <Navigate to="/" replace />
 
   return (
     <main className="page">
@@ -296,11 +234,16 @@ export function StaffPage() {
               {editingCodigo ? ` · ${editingCodigo}` : ''}
             </p>
           </div>
-          {editingId && (
-            <button className="btn btn-ghost" type="button" onClick={resetForm}>
-              Cancelar
-            </button>
-          )}
+          <div className="section-head-actions">
+            {editingId && (
+              <button className="btn btn-ghost" type="button" onClick={resetForm}>
+                Cancelar
+              </button>
+            )}
+            <Link className="btn btn-outline" to="/">
+              Cambiar
+            </Link>
+          </div>
         </div>
 
         {flash && <div className="alert alert-ok">{flash}</div>}

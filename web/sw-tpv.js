@@ -2,7 +2,7 @@
  * SW TPV: pass-through. Sin sondeo de versión (el HTML ya hace poll lento).
  * Evita gastar cuota CDN Hobby.
  */
-const SW_VERSION = '2026-12-12-pax-sin-tope'
+const SW_VERSION = '2026-12-18-encargos-alert'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())

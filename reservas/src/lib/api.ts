@@ -1,5 +1,5 @@
-import { ONLINE_API_BASE, STAFF } from '../config'
-import type { Reservation, StaffUser } from '../types'
+import { ENCARGOS_API_BASE, ONLINE_API_BASE, STAFF } from '../config'
+import type { Encargo, Reservation, StaffUser } from '../types'
 
 type RemoteReservation = Omit<Reservation, 'id'> & { _id?: string; id?: string }
 
@@ -90,4 +90,58 @@ export function updateReservationStatus(
   patch: Partial<Pick<Reservation, 'estado' | 'notas'>>,
 ) {
   return updateReservation(id, patch)
+}
+
+function mapEncargo(raw: RemoteReservation): Encargo {
+  const base = mapReservation(raw)
+  return { ...base, kind: 'encargo' }
+}
+
+export async function listEncargos(): Promise<Encargo[]> {
+  const res = await fetch(ENCARGOS_API_BASE)
+  if (!res.ok) throw new Error(await parseError(res))
+  const data = (await res.json()) as RemoteReservation[]
+  return data
+    .map(mapEncargo)
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+}
+
+export async function createEncargo(input: {
+  nombre: string
+  telefono: string
+  fecha: string
+  hora: string
+  personas: number
+  notas: string
+  creadoPor: string
+}): Promise<Encargo> {
+  const res = await fetch(ENCARGOS_API_BASE, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw new Error(await parseError(res))
+  return mapEncargo((await res.json()) as RemoteReservation)
+}
+
+export async function updateEncargo(
+  id: string,
+  patch: Partial<
+    Pick<Encargo, 'nombre' | 'telefono' | 'fecha' | 'hora' | 'personas' | 'notas' | 'estado'>
+  >,
+): Promise<Encargo> {
+  const res = await fetch(`${ENCARGOS_API_BASE}/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(patch),
+  })
+  if (!res.ok) throw new Error(await parseError(res))
+  return mapEncargo((await res.json()) as RemoteReservation)
+}
+
+export function updateEncargoStatus(
+  id: string,
+  patch: Partial<Pick<Encargo, 'estado' | 'notas'>>,
+) {
+  return updateEncargo(id, patch)
 }
