@@ -4,13 +4,13 @@ import { useActionState, useEffect, useState } from "react";
 import { Pencil, UserPlus, Users } from "lucide-react";
 import {
   deleteEmpleado,
+  listEmpleadosActivos,
   liquidarMes,
   upsertEmpleado,
   type EmpleadoFormState,
   type LiquidarState,
 } from "@/app/actions/rrhh";
 import { showToast } from "@/components/toast";
-import { createClient } from "@/lib/supabase/client";
 import { notifyMovimientosChanged } from "@/lib/movimientos-events";
 import { labelMes, mesActualKey } from "@/lib/meses";
 import type { Empleado } from "@/types/database";
@@ -34,18 +34,12 @@ export function RrhhView() {
 
   async function reload() {
     setLoading(true);
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("empleados")
-      .select("*")
-      .eq("activo", true)
-      .order("nombre");
-
+    const { empleados: list, error } = await listEmpleadosActivos();
     if (error) {
-      showToast(error.message, "error");
+      showToast(error, "error");
       setEmpleados([]);
     } else {
-      setEmpleados((data as Empleado[]) ?? []);
+      setEmpleados(list ?? []);
     }
     setLoading(false);
   }
