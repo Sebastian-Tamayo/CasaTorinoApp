@@ -69,10 +69,12 @@ export function EncargosPage() {
     void refresh().catch((err: unknown) =>
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los encargos'),
     )
+    // Poll por API (service_role): no depende del SQL/RLS de ops_kv.
+    // Realtime es bonus si 014 está aplicado; si no, poll corto igual cubre.
     const pollMs = () => {
       const hidden = typeof document !== 'undefined' && document.hidden
       if (realtimeOkRef.current) return hidden ? 10 * 60 * 1000 : 3 * 60 * 1000
-      return hidden ? 120000 : 45000
+      return hidden ? 45000 : 8000
     }
     let t = 0
     const schedule = () => {
@@ -83,7 +85,10 @@ export function EncargosPage() {
     }
     schedule()
     const stopLive = startEncargosLive({
-      onItems: (next) => setItems(next),
+      onItems: (next) => {
+        // Solo aplicar pull directo si hay ítems o clave legible; si RLS bloquea, seguir con API.
+        if (Array.isArray(next)) setItems(next)
+      },
       onStatus: (ok) => {
         realtimeOkRef.current = ok
         schedule()
