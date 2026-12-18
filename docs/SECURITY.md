@@ -82,16 +82,20 @@ Internet
 - Clave/valor JSONB compartida por TPV, cocina, jornada, carta, reservas, cierres.
 - Migración (`006_ops_kv.sql`): **RLS habilitado** con política `FOR ALL TO anon, authenticated USING (true)` (estado histórico).
 - El navegador **escribe** `tpv` / `floor_plan` / alertas / audit a propósito (ahorro CPU Hobby). Cerrar anon por completo rompería sala.
-- **Mitigación acotada (manual en Supabase):** `web/supabase/012_ops_kv_key_scope.sql`
+- **Mitigación acotada:** `web/supabase/012_ops_kv_key_scope.sql` (+ `014` encargos)
   - anon **FOR ALL:** `tpv`, `kitchen`, `floor_plan`, `tpvReservaAlerts`, `tpv_audit`
-  - anon **FOR SELECT:** `reservas` (Realtime staff; escritura solo API)
+  - anon **FOR SELECT:** `reservas`, `encargos` (Realtime staff; escritura solo API)
   - `jornada`, `carta`, `tpv_users`, `cierres`, `fiscal`, … → solo `service_role`
-- **Checklist antes de ejecutar 012 (no saltar):**
+- **Aplicar SQL (automatizado):** workflow `.github/workflows/supabase-migrate.yml`
+  - Secreto repo `SUPABASE_DB_URL` (URI Postgres, Session mode) — una vez.
+  - Push a `main` con cambios en `web/supabase/**` o Actions → **Supabase migrate**.
+  - Script: `web/scripts/apply-supabase-sql.mjs` (tabla `schema_migrations_casatorino`).
+- **Checklist si aún no hay secret / primera vez 012:**
   1. Vercel (`casa-torino-web`, `reservas-casatorino`, `casa-torino-app`): `SUPABASE_SERVICE_ROLE_KEY` presente.
   2. `GET /api/ops-health` → `"keyRole":"service_role"` y `"rls012Ready":true`.
   3. `GET` reservas `/api/reservas-health` → mismo `keyRole`.
-  4. Pegar SQL `012` (+ opcional `013`) en Supabase → SQL Editor → Run.
-  5. Verificar con `node web/scripts/test-ops-kv-rls-probe.js` → `serverKeysLeakedToAnon: []`.
+  4. Workflow migrate (o SQL Editor) para `012` / `014`.
+  5. Verificar con `node web/scripts/test-ops-kv-rls-probe.js` → `serverKeysLeakedToAnon: []` y `encargosSelectOk`.
 
 ### 4.2 `shift_notes`
 

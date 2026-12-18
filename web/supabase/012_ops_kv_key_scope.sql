@@ -82,7 +82,12 @@ CREATE POLICY ops_kv_auth_client_keys ON public.ops_kv
     )
   );
 
--- Staff reservas: Realtime + pull directo (solo lectura). Mutaciones vía API + service_role.
+-- Staff reservas / encargos: Realtime + pull directo (solo lectura). Mutaciones vía API + service_role.
+DROP POLICY IF EXISTS ops_kv_anon_reservas_read ON public.ops_kv;
+DROP POLICY IF EXISTS ops_kv_auth_reservas_read ON public.ops_kv;
+DROP POLICY IF EXISTS ops_kv_anon_encargos_read ON public.ops_kv;
+DROP POLICY IF EXISTS ops_kv_auth_encargos_read ON public.ops_kv;
+
 CREATE POLICY ops_kv_anon_reservas_read ON public.ops_kv
   FOR SELECT
   TO anon
@@ -93,7 +98,17 @@ CREATE POLICY ops_kv_auth_reservas_read ON public.ops_kv
   TO authenticated
   USING (key = 'reservas');
 
+CREATE POLICY ops_kv_anon_encargos_read ON public.ops_kv
+  FOR SELECT
+  TO anon
+  USING (key = 'encargos');
+
+CREATE POLICY ops_kv_auth_encargos_read ON public.ops_kv
+  FOR SELECT
+  TO authenticated
+  USING (key = 'encargos');
+
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.ops_kv TO anon, authenticated;
 
 COMMENT ON TABLE public.ops_kv IS
-  'Ops Casa Torino. Anon: sync cliente + SELECT reservas; resto vía service_role.';
+  'Ops Casa Torino. Anon: sync cliente + SELECT reservas/encargos; resto vía service_role.';

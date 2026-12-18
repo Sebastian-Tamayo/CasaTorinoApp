@@ -458,6 +458,12 @@ try {
   assert.ok(tpv.includes('encargoBlink') || tpv.includes('fa-bag-shopping'))
   const sql014 = fs.readFileSync(path.join(root, 'supabase/014_ops_kv_encargos_read.sql'), 'utf8')
   assert.ok(sql014.includes("key = 'encargos'"))
+  const sql012 = fs.readFileSync(path.join(root, 'supabase/012_ops_kv_key_scope.sql'), 'utf8')
+  assert.ok(sql012.includes("key = 'encargos'"), '012 incluye SELECT encargos')
+  const applySql = fs.readFileSync(path.join(root, 'scripts/apply-supabase-sql.mjs'), 'utf8')
+  assert.ok(applySql.includes('schema_migrations_casatorino'))
+  const wf = fs.readFileSync(path.join(root, '../.github/workflows/supabase-migrate.yml'), 'utf8')
+  assert.ok(wf.includes('SUPABASE_DB_URL') && wf.includes('apply-supabase-sql.mjs'))
   ok('reservas-encargos-paralelo')
 } catch (err) {
   fail('reservas-encargos-paralelo', err)
