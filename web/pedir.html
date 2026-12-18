@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Reservar o encargar · Casa Torino</title>
+  <meta name="description" content="Reserva mesa o encarga comida para llevar en Casa Torino, Gijón." />
+  <meta name="theme-color" content="#fff8e8" />
+  <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .pedir-page { max-width: 440px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .pedir-page h1 { font-family: 'Playfair Display', Georgia, serif; font-size: 1.75rem; margin: .5rem 0 .35rem; text-align: center; }
+    .pedir-page .lead { color: var(--muted); margin-bottom: 1.25rem; text-align: center; font-weight: 600; }
+    .top-back { display: inline-flex; gap: .4rem; align-items: center; color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; margin-bottom: .75rem; }
+    .pedir-grid { display: grid; gap: .75rem; }
+    .pedir-card {
+      display: flex; flex-direction: column; gap: .35rem; align-items: flex-start;
+      padding: 1.1rem 1.15rem; border-radius: 18px; text-decoration: none; font-weight: 700;
+      background: var(--card); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(17,24,39,.06);
+      color: var(--ink); transition: transform .12s ease, border-color .12s ease;
+    }
+    .pedir-card:hover { transform: translateY(-1px); border-color: rgba(206,17,38,.35); }
+    .pedir-card strong { font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
+    .pedir-card span { font-size: .88rem; font-weight: 600; color: var(--muted); line-height: 1.4; }
+    .pedir-card.reserva strong i { color: var(--red); }
+    .pedir-card.encargo strong i { color: #0284c7; }
+    .pedir-card.encargo:hover { border-color: rgba(2,132,199,.4); }
+  </style>
+</head>
+<body>
+  <main class="pedir-page">
+    <a class="top-back" href="index.html"><i class="fa-solid fa-arrow-left"></i> Inicio</a>
+    <img src="assets/logo.jpg" alt="Casa Torino" width="72" height="72" style="display:block;margin:0 auto;border-radius:50%;border:2px solid var(--gold);object-fit:cover" />
+    <h1>¿Qué necesitas?</h1>
+    <p class="lead">Elige una opción y completa el formulario en la web.</p>
+    <div class="pedir-grid">
+      <a class="pedir-card reserva" href="reservar.html">
+        <strong><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Reservar</strong>
+        <span>Mesa en el local · comida o cena</span>
+      </a>
+      <a class="pedir-card encargo" href="encargar.html">
+        <strong><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i> Encargar</strong>
+        <span>Comida para llevar · recogida en local</span>
+      </a>
+    </div>
+  </main>
+</body>
+</html>

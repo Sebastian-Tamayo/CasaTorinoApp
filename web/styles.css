@@ -265,6 +265,16 @@ a { color: inherit; }
   font-size: .95rem;
   color: var(--red);
 }
+.carta-link-encargo {
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, .28);
+}
+.carta-link-encargo:hover,
+.carta-link-encargo:focus-visible {
+  background: rgba(2, 132, 199, .08);
+  border-color: #0284c7;
+}
+.carta-icon-encargo { color: #0284c7; }
 
 /* Precios menú del día en la entrada */
 .hero-menus {
