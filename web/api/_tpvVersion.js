@@ -9,9 +9,9 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-18-encargos-alert'
+const required = '2026-12-18-tpv-rq-split'
 const message =
-  'Actualiza — avisos de encargos (color distinto)'
+  'Actualiza — Reservas y Encargos al entrar desde TPV'
 
 function forceInfo() {
   return { required, message }
