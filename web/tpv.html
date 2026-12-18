@@ -1898,11 +1898,87 @@
       background: linear-gradient(180deg, rgba(16,185,129,.38), rgba(5,150,105,.28));
       color: #bbf7d0;
     }
-    .reservas-quick-actions .btn-refresh-reservas {
+    .reservas-quick-actions .btn-open-encargos {
+      border-color: rgba(56,189,248,.5);
+      background: linear-gradient(180deg, rgba(14,165,233,.4), rgba(3,105,161,.3));
+      color: #e0f2fe;
+    }
+    .reservas-quick-actions .btn-refresh-reservas,
+    .reservas-quick-actions .btn-refresh-encargos {
       border-color: rgba(245,197,24,.35);
       background: rgba(255,255,255,.05);
       color: var(--gold);
     }
+    .rq-mode-grid {
+      display: grid;
+      gap: .75rem;
+      margin: .35rem 0 .85rem;
+    }
+    .rq-mode-card {
+      display: grid;
+      gap: .3rem;
+      text-align: left;
+      padding: 1rem .95rem;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(0,0,0,.28);
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+      touch-action: manipulation;
+    }
+    .rq-mode-card i { font-size: 1.25rem; margin-bottom: .15rem; }
+    .rq-mode-card strong {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: .01em;
+    }
+    .rq-mode-card span {
+      color: var(--muted);
+      font-size: .8rem;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+    .rq-mode-reservas {
+      border-color: rgba(245,197,24,.4);
+    }
+    .rq-mode-reservas i,
+    .rq-mode-reservas strong { color: var(--gold); }
+    .rq-mode-encargos {
+      border-color: rgba(56,189,248,.45);
+    }
+    .rq-mode-encargos i,
+    .rq-mode-encargos strong { color: #7dd3fc; }
+    .rq-open-hub {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .4rem;
+      width: 100%;
+      min-height: 2.65rem;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: .82rem;
+      text-decoration: none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.05);
+      color: var(--gold);
+      box-sizing: border-box;
+    }
+    .encargos-quick-form {
+      border-color: rgba(56,189,248,.35) !important;
+      background: rgba(14,165,233,.1) !important;
+    }
+    .encargos-quick-form h4 { color: #7dd3fc !important; }
+    .eq-form-submit {
+      border-color: rgba(56,189,248,.55) !important;
+      background: linear-gradient(135deg, #0ea5e9, #0369a1) !important;
+      color: #ecfeff !important;
+    }
+    .reserva-quick-item.encargo {
+      border-color: rgba(56,189,248,.3);
+    }
+    .reserva-quick-item.encargo .rq-hora { color: #7dd3fc; }
     .reservas-quick-form {
       display: grid;
       gap: .45rem;
@@ -3174,7 +3250,7 @@
           <i class="fa-solid fa-clipboard-list"></i> Notas
           <span class="notes-badge" id="shiftNotesBadge" hidden>0</span>
         </button>
-        <button class="btn-j reservas-quick" id="btnReservasQuick" type="button" title="Reservas">
+        <button class="btn-j reservas-quick" id="btnReservasQuick" type="button" title="Reservas y encargos">
           <i class="fa-solid fa-calendar-check"></i> Reservas
           <span class="notes-badge" id="reservasQuickBadge" hidden>0</span>
         </button>
@@ -3630,62 +3706,142 @@
         <button type="button" class="btn-modal-back" id="reservasQuickBack" aria-label="Volver">
           <i class="fa-solid fa-arrow-left"></i> Volver
         </button>
-        <h3 id="reservasQuickModalTitle">Reservas</h3>
+        <h3 id="reservasQuickModalTitle">Reservas y encargos</h3>
       </div>
-      <p class="sub">Resumen rápido · app completa: elige reserva o encargo</p>
-      <div class="reservas-quick-actions">
-        <a class="btn-open-reservas" id="reservasQuickOpenApp" href="https://reservas-casatorino.vercel.app/" target="_blank" rel="noopener">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir app (reserva / encargo)
+
+      <!-- Misma elección que la app staff -->
+      <div id="rqViewChooser" data-rq-view="chooser">
+        <p class="sub">¿Qué vas a gestionar?</p>
+        <div class="rq-mode-grid">
+          <button type="button" class="rq-mode-card rq-mode-reservas" id="rqPickReservas">
+            <i class="fa-solid fa-calendar-check" aria-hidden="true"></i>
+            <strong>Reservas</strong>
+            <span>Mesas del día · clientes que vienen a comer</span>
+          </button>
+          <button type="button" class="rq-mode-card rq-mode-encargos" id="rqPickEncargos">
+            <i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>
+            <strong>Encargos</strong>
+            <span>Comida para llevar / encargos internos</span>
+          </button>
+        </div>
+        <a class="btn-open-reservas rq-open-hub" id="reservasQuickOpenHub" href="https://reservas-casatorino.vercel.app/" target="_blank" rel="noopener">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir app completa
         </a>
-        <button type="button" class="btn-refresh-reservas" id="reservasQuickRefresh">
-          <i class="fa-solid fa-rotate"></i> Actualizar
-        </button>
       </div>
-      <form class="reservas-quick-form" id="reservasQuickForm" autocomplete="off">
-        <h4><i class="fa-solid fa-calendar-plus"></i> Nueva reserva</h4>
-        <div>
-          <label for="rqNombre">Nombre *</label>
-          <input id="rqNombre" name="nombre" type="text" required maxlength="80" placeholder="Nombre del cliente" />
+
+      <div id="rqViewReservas" data-rq-view="reservas" hidden>
+        <p class="sub">Resumen rápido · mismo listado que la app de personal</p>
+        <div class="reservas-quick-actions">
+          <a class="btn-open-reservas" id="reservasQuickOpenApp" href="https://reservas-casatorino.vercel.app/reservas" target="_blank" rel="noopener">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> App reservas
+          </a>
+          <button type="button" class="btn-refresh-reservas" id="reservasQuickRefresh">
+            <i class="fa-solid fa-rotate"></i> Actualizar
+          </button>
         </div>
-        <div>
-          <label for="rqTelefono">Teléfono (opcional)</label>
-          <input id="rqTelefono" name="telefono" type="tel" maxlength="20" placeholder="Opcional" inputmode="tel" />
-        </div>
-        <div class="rq-form-row">
+        <form class="reservas-quick-form" id="reservasQuickForm" autocomplete="off">
+          <h4><i class="fa-solid fa-calendar-plus"></i> Nueva reserva</h4>
           <div>
-            <label for="rqFecha">Día</label>
-            <input id="rqFecha" name="fecha" type="date" required />
+            <label for="rqNombre">Nombre *</label>
+            <input id="rqNombre" name="nombre" type="text" required maxlength="80" placeholder="Nombre del cliente" />
           </div>
           <div>
-            <label for="rqHora">Hora</label>
-            <input id="rqHora" name="hora" type="time" required step="300" />
+            <label for="rqTelefono">Teléfono (opcional)</label>
+            <input id="rqTelefono" name="telefono" type="tel" maxlength="20" placeholder="Opcional" inputmode="tel" />
           </div>
-          <div class="rq-pax">
-            <label for="rqPersonas">Pers.</label>
-            <input id="rqPersonas" name="personas" type="number" min="1" max="999" value="2" required />
+          <div class="rq-form-row">
+            <div>
+              <label for="rqFecha">Día</label>
+              <input id="rqFecha" name="fecha" type="date" required />
+            </div>
+            <div>
+              <label for="rqHora">Hora</label>
+              <input id="rqHora" name="hora" type="time" required step="300" />
+            </div>
+            <div class="rq-pax">
+              <label for="rqPersonas">Pers.</label>
+              <input id="rqPersonas" name="personas" type="number" min="1" max="999" value="2" required />
+            </div>
           </div>
+          <p class="rq-form-hint" id="rqHoraHint">Comida 12:00–15:30 · Cena 19:00–22:30 · reloj o a mano</p>
+          <div>
+            <label for="rqNotas">Nota (opcional)</label>
+            <input id="rqNotas" name="notas" type="text" maxlength="120" placeholder="Opcional" />
+          </div>
+          <p class="rq-form-msg" id="rqFormMsg" role="status" aria-live="polite"></p>
+          <button type="submit" class="rq-form-submit" id="rqFormSubmit">
+            <i class="fa-solid fa-check"></i> Guardar reserva
+          </button>
+        </form>
+        <div class="shift-notes-tabs" role="tablist" aria-label="Filtro de reservas">
+          <button type="button" class="active" role="tab" aria-selected="true" data-reservas-tab="hoy" id="reservasTabHoy">
+            Hoy <span id="reservasCountHoy">(0)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-reservas-tab="proximos" id="reservasTabProximos">
+            Próximos <span id="reservasCountProximos">(0)</span>
+          </button>
         </div>
-        <p class="rq-form-hint" id="rqHoraHint">Comida 12:00–15:30 · Cena 19:00–22:30 · reloj o a mano</p>
-        <div>
-          <label for="rqNotas">Nota (opcional)</label>
-          <input id="rqNotas" name="notas" type="text" maxlength="120" placeholder="Opcional" />
-        </div>
-        <p class="rq-form-msg" id="rqFormMsg" role="status" aria-live="polite"></p>
-        <button type="submit" class="rq-form-submit" id="rqFormSubmit">
-          <i class="fa-solid fa-check"></i> Guardar reserva
-        </button>
-      </form>
-      <div class="shift-notes-tabs" role="tablist" aria-label="Filtro de reservas">
-        <button type="button" class="active" role="tab" aria-selected="true" data-reservas-tab="hoy" id="reservasTabHoy">
-          Hoy <span id="reservasCountHoy">(0)</span>
-        </button>
-        <button type="button" role="tab" aria-selected="false" data-reservas-tab="proximos" id="reservasTabProximos">
-          Próximos <span id="reservasCountProximos">(0)</span>
-        </button>
+        <div class="reservas-quick-summary" id="reservasQuickSummary"></div>
+        <div class="reservas-quick-list" id="reservasQuickList" aria-live="polite"></div>
+        <p class="shift-notes-empty" id="reservasQuickEmpty" hidden>No hay reservas en este filtro.</p>
       </div>
-      <div class="reservas-quick-summary" id="reservasQuickSummary"></div>
-      <div class="reservas-quick-list" id="reservasQuickList" aria-live="polite"></div>
-      <p class="shift-notes-empty" id="reservasQuickEmpty" hidden>No hay reservas en este filtro.</p>
+
+      <div id="rqViewEncargos" data-rq-view="encargos" hidden>
+        <p class="sub">Comida para llevar · aviso cian en TPV al guardar</p>
+        <div class="reservas-quick-actions">
+          <a class="btn-open-encargos" id="encargosQuickOpenApp" href="https://reservas-casatorino.vercel.app/encargos" target="_blank" rel="noopener">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> App encargos
+          </a>
+          <button type="button" class="btn-refresh-encargos" id="encargosQuickRefresh">
+            <i class="fa-solid fa-rotate"></i> Actualizar
+          </button>
+        </div>
+        <form class="reservas-quick-form encargos-quick-form" id="encargosQuickForm" autocomplete="off">
+          <h4><i class="fa-solid fa-bag-shopping"></i> Nuevo encargo</h4>
+          <div>
+            <label for="eqNombre">Nombre *</label>
+            <input id="eqNombre" name="nombre" type="text" required maxlength="80" placeholder="Nombre del cliente" />
+          </div>
+          <div>
+            <label for="eqTelefono">Teléfono (opcional)</label>
+            <input id="eqTelefono" name="telefono" type="tel" maxlength="20" placeholder="Opcional" inputmode="tel" />
+          </div>
+          <div>
+            <label for="eqNotas">Qué encargan *</label>
+            <input id="eqNotas" name="notas" type="text" required maxlength="200" placeholder="Ej. 2 bandejas paisa, 4 tamales…" />
+          </div>
+          <div class="rq-form-row">
+            <div>
+              <label for="eqFecha">Día</label>
+              <input id="eqFecha" name="fecha" type="date" required />
+            </div>
+            <div>
+              <label for="eqHora">Hora</label>
+              <input id="eqHora" name="hora" type="time" required step="300" />
+            </div>
+            <div class="rq-pax">
+              <label for="eqPersonas">Rac.</label>
+              <input id="eqPersonas" name="personas" type="number" min="1" max="999" value="1" required />
+            </div>
+          </div>
+          <p class="rq-form-hint">Cualquier hora de recogida</p>
+          <p class="rq-form-msg" id="eqFormMsg" role="status" aria-live="polite"></p>
+          <button type="submit" class="rq-form-submit eq-form-submit" id="eqFormSubmit">
+            <i class="fa-solid fa-check"></i> Guardar encargo
+          </button>
+        </form>
+        <div class="shift-notes-tabs" role="tablist" aria-label="Filtro de encargos">
+          <button type="button" class="active" role="tab" aria-selected="true" data-encargos-tab="hoy" id="encargosTabHoy">
+            Hoy <span id="encargosCountHoy">(0)</span>
+          </button>
+          <button type="button" role="tab" aria-selected="false" data-encargos-tab="proximos" id="encargosTabProximos">
+            Próximos <span id="encargosCountProximos">(0)</span>
+          </button>
+        </div>
+        <div class="reservas-quick-summary" id="encargosQuickSummary"></div>
+        <div class="reservas-quick-list" id="encargosQuickList" aria-live="polite"></div>
+        <p class="shift-notes-empty" id="encargosQuickEmpty" hidden>No hay encargos en este filtro.</p>
+      </div>
     </div>
   </div>
 
@@ -3771,7 +3927,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-18-encargos-alert'
+      const TPV_CLIENT_VERSION = '2026-12-18-tpv-rq-split'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -8999,13 +9155,22 @@
         if (!document.body.classList.contains('tpv-locked')) loadShiftNotes()
       }, 900)
 
-      // —— Reservas rápidas (crear + resumen; misma API que app de personal) ——
+      // —— Reservas / Encargos rápidos (misma división que app staff) ——
       const RESERVAS_API = 'https://reservas-casatorino.vercel.app/api/reservas'
+      const ENCARGOS_API = 'https://reservas-casatorino.vercel.app/api/encargos'
       const RESERVAS_APP_URL = 'https://reservas-casatorino.vercel.app/'
+      const RESERVAS_APP_RESERVAS = 'https://reservas-casatorino.vercel.app/reservas'
+      const RESERVAS_APP_ENCARGOS = 'https://reservas-casatorino.vercel.app/encargos'
       let reservasQuickBusy = false
       let reservasQuickCache = []
       let reservasQuickTab = 'hoy'
       let reservasQuickSaving = false
+      let encargosQuickBusy = false
+      let encargosQuickCache = []
+      let encargosQuickTab = 'hoy'
+      let encargosQuickSaving = false
+      /** @type {'chooser'|'reservas'|'encargos'} */
+      let rqView = 'chooser'
 
       function madridTodayYmd() {
         try {
@@ -9123,12 +9288,54 @@
         return { hoy: deHoy, proximos, activas }
       }
 
+      function encargosFiltered() {
+        const hoy = madridTodayYmd()
+        const activas = encargosQuickCache.filter(isReservaActiva)
+        const deHoy = activas
+          .filter((r) => String(r.fecha || '') === hoy)
+          .sort((a, b) => String(a.hora || '').localeCompare(String(b.hora || '')))
+        const proximos = activas
+          .filter((r) => String(r.fecha || '') > hoy)
+          .sort((a, b) =>
+            `${a.fecha}${a.hora}`.localeCompare(`${b.fecha}${b.hora}`),
+          )
+        return { hoy: deHoy, proximos, activas }
+      }
+
       function updateReservasQuickBadge() {
         const badge = $('reservasQuickBadge')
         if (!badge) return
-        const n = reservasFiltered().hoy.length
+        const n =
+          reservasFiltered().hoy.length + encargosFiltered().hoy.length
         badge.textContent = String(n)
         badge.hidden = n < 1
+      }
+
+      function setRqView(view) {
+        rqView =
+          view === 'reservas' || view === 'encargos' ? view : 'chooser'
+        const chooser = $('rqViewChooser')
+        const reservas = $('rqViewReservas')
+        const encargos = $('rqViewEncargos')
+        if (chooser) chooser.hidden = rqView !== 'chooser'
+        if (reservas) reservas.hidden = rqView !== 'reservas'
+        if (encargos) encargos.hidden = rqView !== 'encargos'
+        const title = $('reservasQuickModalTitle')
+        if (title) {
+          title.textContent =
+            rqView === 'reservas'
+              ? 'Reservas'
+              : rqView === 'encargos'
+                ? 'Encargos'
+                : 'Reservas y encargos'
+        }
+        const back = $('reservasQuickBack')
+        if (back) {
+          back.setAttribute(
+            'aria-label',
+            rqView === 'chooser' ? 'Cerrar' : 'Volver',
+          )
+        }
       }
 
       function renderReservasQuick() {
@@ -9251,15 +9458,253 @@
         }
       }
 
+      function defaultEncargoHora() {
+        const minutes = madridNowMinutes()
+        const rounded = Math.ceil(minutes / 5) * 5
+        const hh = String(Math.floor(rounded / 60) % 24).padStart(2, '0')
+        const mm = String(rounded % 60).padStart(2, '0')
+        return `${hh}:${mm}`
+      }
+
+      function setEncargosFormMsg(text, kind) {
+        const el = $('eqFormMsg')
+        if (!el) return
+        el.textContent = text || ''
+        el.classList.toggle('err', kind === 'err')
+        el.classList.toggle('ok', kind === 'ok')
+      }
+
+      function resetEncargosQuickForm() {
+        if ($('eqNombre')) $('eqNombre').value = ''
+        if ($('eqTelefono')) $('eqTelefono').value = ''
+        if ($('eqNotas')) $('eqNotas').value = ''
+        if ($('eqFecha')) $('eqFecha').value = madridTodayYmd()
+        if ($('eqHora')) $('eqHora').value = defaultEncargoHora()
+        if ($('eqPersonas')) $('eqPersonas').value = '1'
+        setEncargosFormMsg('', null)
+      }
+
+      function renderEncargosQuick() {
+        const list = $('encargosQuickList')
+        const empty = $('encargosQuickEmpty')
+        const summary = $('encargosQuickSummary')
+        const countHoy = $('encargosCountHoy')
+        const countProx = $('encargosCountProximos')
+        if (!list) return
+        const { hoy, proximos } = encargosFiltered()
+        if (countHoy) countHoy.textContent = `(${hoy.length})`
+        if (countProx) countProx.textContent = `(${proximos.length})`
+        updateReservasQuickBadge()
+        const items = encargosQuickTab === 'proximos' ? proximos : hoy
+        const pax = items.reduce((a, r) => a + (Number(r.personas) || 0), 0)
+        if (summary) {
+          summary.innerHTML =
+            encargosQuickTab === 'hoy'
+              ? `<span>Hoy · <strong>${items.length}</strong> encargos</span><span>Raciones · <strong>${pax}</strong></span>`
+              : `<span>Próximos · <strong>${items.length}</strong></span><span>Raciones · <strong>${pax}</strong></span>`
+        }
+        list.innerHTML = ''
+        if (!items.length) {
+          if (empty) empty.hidden = false
+          return
+        }
+        if (empty) empty.hidden = true
+        const frag = document.createDocumentFragment()
+        items.forEach((r) => {
+          const row = document.createElement('article')
+          row.className = 'reserva-quick-item encargo'
+          const horaBox = document.createElement('div')
+          horaBox.className = 'rq-hora'
+          horaBox.textContent = r.hora || '--:--'
+          const fechaSmall = document.createElement('small')
+          fechaSmall.textContent = formatReservaFecha(r.fecha)
+          horaBox.appendChild(fechaSmall)
+          const body = document.createElement('div')
+          body.className = 'rq-body'
+          const name = document.createElement('strong')
+          name.textContent = r.nombre || 'Sin nombre'
+          const meta = document.createElement('div')
+          meta.className = 'rq-meta'
+          const paxEl = document.createElement('span')
+          paxEl.innerHTML = `<i class="fa-solid fa-user-group"></i> ${Number(r.personas) || 0}`
+          meta.appendChild(paxEl)
+          if (r.codigo) {
+            const cod = document.createElement('span')
+            cod.textContent = r.codigo
+            meta.appendChild(cod)
+          }
+          if (r.telefono) {
+            const tel = document.createElement('a')
+            const digits = String(r.telefono).replace(/[^\d+]/g, '')
+            tel.href = `tel:${digits}`
+            tel.textContent = r.telefono
+            meta.appendChild(tel)
+          }
+          body.appendChild(name)
+          body.appendChild(meta)
+          if (r.notas) {
+            const notas = document.createElement('p')
+            notas.className = 'rq-notas'
+            notas.textContent = r.notas
+            body.appendChild(notas)
+          }
+          const est = document.createElement('span')
+          const estado = String(r.estado || 'confirmada').toLowerCase()
+          est.className = `rq-estado ${estado}`
+          est.textContent =
+            estado === 'completada'
+              ? 'Entregado'
+              : estado === 'confirmada'
+                ? 'Pendiente'
+                : estado
+          body.appendChild(est)
+          row.appendChild(horaBox)
+          row.appendChild(body)
+          frag.appendChild(row)
+        })
+        list.appendChild(frag)
+      }
+
+      function setEncargosQuickTab(tab) {
+        encargosQuickTab = tab === 'proximos' ? 'proximos' : 'hoy'
+        document.querySelectorAll('[data-encargos-tab]').forEach((btn) => {
+          const active = btn.getAttribute('data-encargos-tab') === encargosQuickTab
+          btn.classList.toggle('active', active)
+          btn.setAttribute('aria-selected', active ? 'true' : 'false')
+        })
+        renderEncargosQuick()
+      }
+
+      async function loadEncargosQuick(opts = {}) {
+        const silent = Boolean(opts.silent)
+        if (encargosQuickBusy) return
+        encargosQuickBusy = true
+        const btn = $('encargosQuickRefresh')
+        if (btn) btn.disabled = true
+        try {
+          const r = await fetch(ENCARGOS_API, { cache: 'no-store' })
+          if (!r.ok) throw new Error('No se pudieron cargar los encargos')
+          const data = await r.json().catch(() => [])
+          encargosQuickCache = Array.isArray(data) ? data : []
+          renderEncargosQuick()
+          if (!silent) showTpvToast('Encargos actualizados')
+        } catch (err) {
+          if (!silent) showTpvToast(err.message || 'Error al cargar encargos', true)
+          else console.warn('[encargosQuick]', err)
+          updateReservasQuickBadge()
+        } finally {
+          encargosQuickBusy = false
+          if (btn) btn.disabled = false
+        }
+      }
+
+      async function submitEncargosQuickForm(e) {
+        e.preventDefault()
+        if (encargosQuickSaving) return
+        const nombre = String($('eqNombre')?.value || '').trim()
+        const telefono = String($('eqTelefono')?.value || '').trim()
+        const fecha = String($('eqFecha')?.value || '').trim()
+        const hora = normalizeReservaHora($('eqHora')?.value)
+        const personas = Math.max(
+          1,
+          Math.min(999, Number($('eqPersonas')?.value) || 1),
+        )
+        const notas = String($('eqNotas')?.value || '').trim()
+        if (!nombre) {
+          setEncargosFormMsg('Pon el nombre del cliente.', 'err')
+          $('eqNombre')?.focus()
+          return
+        }
+        if (!notas) {
+          setEncargosFormMsg('Indica qué encargan.', 'err')
+          $('eqNotas')?.focus()
+          return
+        }
+        if (!fecha) {
+          setEncargosFormMsg('Elige el día.', 'err')
+          $('eqFecha')?.focus()
+          return
+        }
+        if (!hora) {
+          setEncargosFormMsg('Pon una hora válida (ej. 13:30).', 'err')
+          $('eqHora')?.focus()
+          return
+        }
+        const creadoPor =
+          String(tpvSessionUser?.name || '').trim() || 'TPV'
+        encargosQuickSaving = true
+        const btn = $('eqFormSubmit')
+        if (btn) btn.disabled = true
+        setEncargosFormMsg('Guardando…', null)
+        try {
+          const r = await fetch(ENCARGOS_API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              nombre,
+              telefono,
+              fecha,
+              hora,
+              personas,
+              notas,
+              creadoPor,
+            }),
+          })
+          const data = await r.json().catch(() => ({}))
+          if (!r.ok) {
+            throw new Error(data.error || 'No se pudo guardar el encargo')
+          }
+          const okMsg = `✓ ${data.codigo || 'OK'} · ${data.nombre || nombre} · ${hora}`
+          showTpvToast('Encargo guardado · aviso TPV')
+          resetEncargosQuickForm()
+          setEncargosFormMsg(okMsg, 'ok')
+          if (data && data.id) {
+            encargosQuickCache = [data, ...encargosQuickCache]
+            renderEncargosQuick()
+          }
+          await loadEncargosQuick({ silent: true })
+          if ($('eqNombre')) $('eqNombre').focus()
+        } catch (err) {
+          setEncargosFormMsg(err.message || 'Error al guardar', 'err')
+          showTpvToast(err.message || 'Error al guardar encargo', true)
+        } finally {
+          encargosQuickSaving = false
+          if (btn) btn.disabled = false
+        }
+      }
+
       async function openReservasQuickModal() {
         if ($('reservasQuickModal')) $('reservasQuickModal').hidden = false
+        setRqView('chooser')
         resetReservasQuickForm()
-        setReservasQuickTab(reservasQuickTab)
-        await loadReservasQuick({ silent: true })
+        resetEncargosQuickForm()
+        // Precarga silenciosa para badge
+        void loadReservasQuick({ silent: true })
+        void loadEncargosQuick({ silent: true })
       }
 
       function closeReservasQuickModal() {
         if ($('reservasQuickModal')) $('reservasQuickModal').hidden = true
+        setRqView('chooser')
+      }
+
+      function onReservasQuickBack() {
+        if (rqView === 'chooser') closeReservasQuickModal()
+        else setRqView('chooser')
+      }
+
+      async function openRqMode(mode) {
+        if (mode === 'encargos') {
+          setRqView('encargos')
+          resetEncargosQuickForm()
+          setEncargosQuickTab(encargosQuickTab)
+          await loadEncargosQuick({ silent: true })
+          return
+        }
+        setRqView('reservas')
+        resetReservasQuickForm()
+        setReservasQuickTab(reservasQuickTab)
+        await loadReservasQuick({ silent: true })
       }
 
       async function submitReservasQuickForm(e) {
@@ -9343,27 +9788,51 @@
       $('btnReservasQuick')?.addEventListener('click', () => {
         openReservasQuickModal()
       })
-      $('reservasQuickBack')?.addEventListener('click', closeReservasQuickModal)
+      $('reservasQuickBack')?.addEventListener('click', onReservasQuickBack)
       $('reservasQuickModal')?.addEventListener('click', (e) => {
         if (e.target === $('reservasQuickModal')) closeReservasQuickModal()
+      })
+      $('rqPickReservas')?.addEventListener('click', () => {
+        void openRqMode('reservas')
+      })
+      $('rqPickEncargos')?.addEventListener('click', () => {
+        void openRqMode('encargos')
       })
       document.querySelectorAll('[data-reservas-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           setReservasQuickTab(btn.getAttribute('data-reservas-tab'))
         })
       })
+      document.querySelectorAll('[data-encargos-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          setEncargosQuickTab(btn.getAttribute('data-encargos-tab'))
+        })
+      })
       $('reservasQuickRefresh')?.addEventListener('click', () => {
         loadReservasQuick({ silent: false })
+      })
+      $('encargosQuickRefresh')?.addEventListener('click', () => {
+        loadEncargosQuick({ silent: false })
       })
       $('reservasQuickForm')?.addEventListener('submit', (e) => {
         void submitReservasQuickForm(e)
       })
+      $('encargosQuickForm')?.addEventListener('submit', (e) => {
+        void submitEncargosQuickForm(e)
+      })
+      const openHub = $('reservasQuickOpenHub')
+      if (openHub) openHub.href = RESERVAS_APP_URL
       const openApp = $('reservasQuickOpenApp')
-      if (openApp) openApp.href = RESERVAS_APP_URL
+      if (openApp) openApp.href = RESERVAS_APP_RESERVAS
+      const openEnc = $('encargosQuickOpenApp')
+      if (openEnc) openEnc.href = RESERVAS_APP_ENCARGOS
       resetReservasQuickForm()
+      resetEncargosQuickForm()
+      setRqView('chooser')
       setTimeout(() => {
         if (!document.body.classList.contains('tpv-locked')) {
           loadReservasQuick({ silent: true })
+          loadEncargosQuick({ silent: true })
         }
       }, 1200)
 

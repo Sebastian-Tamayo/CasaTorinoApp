@@ -456,6 +456,13 @@ try {
   assert.ok(tpv.includes('reserva-card.encargo') || tpv.includes("reserva-card encargo"))
   assert.ok(tpv.includes("kind") && tpv.includes("'encargo'"))
   assert.ok(tpv.includes('encargoBlink') || tpv.includes('fa-bag-shopping'))
+  // TPV: misma elección Reserva/Encargo al entrar + links a rutas app
+  assert.ok(tpv.includes('rqViewChooser') && tpv.includes('rqPickEncargos'))
+  assert.ok(tpv.includes('rqViewReservas') && tpv.includes('rqViewEncargos'))
+  assert.ok(tpv.includes('/api/encargos'))
+  assert.ok(tpv.includes('reservas-casatorino.vercel.app/reservas'))
+  assert.ok(tpv.includes('reservas-casatorino.vercel.app/encargos'))
+  assert.ok(tpv.includes('encargosQuickForm') && tpv.includes('Qué encargan'))
   const sql014 = fs.readFileSync(path.join(root, 'supabase/014_ops_kv_encargos_read.sql'), 'utf8')
   assert.ok(sql014.includes("key = 'encargos'"))
   const sql012 = fs.readFileSync(path.join(root, 'supabase/012_ops_kv_key_scope.sql'), 'utf8')
