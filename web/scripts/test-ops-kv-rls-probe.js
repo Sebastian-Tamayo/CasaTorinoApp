@@ -8,7 +8,7 @@
  * Tras SQL 012:
  *   · tpv / kitchen → legibles
  *   · jornada / carta / tpv_users / cierres → vacíos o error RLS
- *   · reservas → legible (SELECT-only)
+ *   · reservas / encargos → legibles (SELECT-only)
  */
 'use strict'
 
@@ -24,7 +24,7 @@ const SB_ANON =
   'sb_publishable_A_zxEJjB3NN_hh8Qdu7ccQ_qhcWGoz0'
 
 const CLIENT_RW = ['tpv', 'kitchen', 'floor_plan', 'tpvReservaAlerts', 'tpv_audit']
-const CLIENT_RO = ['reservas']
+const CLIENT_RO = ['reservas', 'encargos']
 const SERVER_ONLY = ['jornada', 'carta', 'tpv_users', 'cierres']
 
 async function fetchKey(key) {
@@ -59,10 +59,12 @@ async function main() {
   }
 
   const clientOk = CLIENT_RW.every((k) => results[k].ok)
-  const reservasVisible = visible(results.reservas) || results.reservas.ok
   const leaked = SERVER_ONLY.filter((k) => visible(results[k]))
   const scoped =
-    clientOk && leaked.length === 0 && results.reservas.ok
+    clientOk &&
+    leaked.length === 0 &&
+    results.reservas.ok &&
+    results.encargos.ok
 
   const report = {
     ok: true,
@@ -70,13 +72,16 @@ async function main() {
     scopedLikely: scoped,
     clientRwOk: clientOk,
     reservasSelectOk: results.reservas.ok,
+    encargosSelectOk: results.encargos.ok,
     serverKeysLeakedToAnon: leaked,
     hint:
-      leaked.length === 0 && clientOk
-        ? 'RLS 012 parece aplicado (anon no ve jornada/carta/users/cierres).'
+      leaked.length === 0 && clientOk && results.encargos.ok
+        ? 'RLS 012+014 parece aplicado (anon ve reservas/encargos; no ve jornada/carta/users/cierres).'
         : leaked.length
           ? 'RLS aún permisivo: anon ve claves de servidor. Ejecutar 012 tras keyRole=service_role.'
-          : 'No se pudo leer claves cliente; revisar URL/key.',
+          : !results.encargos.ok
+            ? 'Falta SELECT encargos: aplicar 014 (workflow Supabase migrate) o SQL Editor.'
+            : 'No se pudo leer claves cliente; revisar URL/key.',
     results: Object.fromEntries(
       Object.entries(results).map(([k, v]) => [
         k,
