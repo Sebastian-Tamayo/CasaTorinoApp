@@ -550,7 +550,7 @@
      * - web/cocina-version.json → required
      * - web/api/_cocinaVersion.js → required
      */
-    const COCINA_CLIENT_VERSION = '2026-11-24-kds-compact'
+    const COCINA_CLIENT_VERSION = '2026-12-19-cocina-two-tones'
     const COCINA_ACK_KEY = 'ct-cocina-ack-version'
     const $force = (id) => document.getElementById(id)
 
@@ -694,6 +694,7 @@
   </script>
   <script src="tpvSessionHeartbeat.js?v=rt3"></script>
   <script src="kitchenSync.js?v=rt3"></script>
+  <script src="alert-tones.js?v=2tonos1"></script>
   <script>
     (() => {
       const AUTH_KEY = 'casa-torino-tpv-auth-v1'
@@ -815,32 +816,8 @@
           if (!Ctx) return
           const ctx = beep._ctx || (beep._ctx = new Ctx())
           if (ctx.state === 'suspended') ctx.resume().catch(() => {})
-
-          // Alarma cocina: 3 rachas agudas (square) + eco grave
-          const pattern = [
-            { f: 1480, dur: 0.16, gap: 0.07, vol: 0.28 },
-            { f: 990,  dur: 0.14, gap: 0.07, vol: 0.26 },
-            { f: 1480, dur: 0.16, gap: 0.18, vol: 0.30 },
-            { f: 1480, dur: 0.16, gap: 0.07, vol: 0.28 },
-            { f: 990,  dur: 0.14, gap: 0.07, vol: 0.26 },
-            { f: 1760, dur: 0.22, gap: 0.00, vol: 0.32 },
-          ]
-          let t = ctx.currentTime + 0.01
-          for (const step of pattern) {
-            const o = ctx.createOscillator()
-            const g = ctx.createGain()
-            o.type = 'square'
-            o.frequency.setValueAtTime(step.f, t)
-            g.gain.setValueAtTime(0.0001, t)
-            g.gain.exponentialRampToValueAtTime(step.vol, t + 0.015)
-            g.gain.exponentialRampToValueAtTime(0.0001, t + step.dur)
-            o.connect(g)
-            g.connect(ctx.destination)
-            o.start(t)
-            o.stop(t + step.dur + 0.02)
-            t += step.dur + step.gap
-          }
-          try { navigator.vibrate?.([120, 60, 120, 60, 180, 80, 220]) } catch {}
+          const K = window.CasaTorinoAlertTones?.K?.COMANDA || 'comanda'
+          void window.CasaTorinoAlertTones?.play?.(K, { ctx })
         } catch {}
       }
 
