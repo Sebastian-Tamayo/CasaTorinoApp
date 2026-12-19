@@ -519,6 +519,8 @@ try {
   assert.ok(apiVer.includes(`'${req}'`) || apiVer.includes(`"${req}"`))
   assert.ok(sw.includes(`'${req}'`) || sw.includes(`"${req}"`))
   assert.ok(html.includes(`'${req}'`) || html.includes(`"${req}"`))
+  assert.ok(html.includes('TPV_ALERT_SOUND_BANK'))
+  assert.ok(html.includes('playTpvAlertSound'))
   ok('tpv-version-aligned:' + req)
 } catch (err) {
   fail('tpv-version-aligned', err)
