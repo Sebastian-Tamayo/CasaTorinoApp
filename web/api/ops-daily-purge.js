@@ -6,7 +6,7 @@
  *   - Día 1 ~08:00 Madrid: informe mensual del mes anterior
  *
  * GET|POST /api/ops-daily-purge
- * Invocado por Vercel Cron (06:00 UTC purge; 09:00 UTC → ~10 CET / 11 CEST).
+ * Invocado por Vercel Cron (06:00 UTC purge; 13:00 UTC → ~14 CET / 15 CEST lunes semanal).
  *
  * Manual informes (sin ruta API extra — límite Hobby):
  *   ?informe=semanal|mensual&dryRun=1&force=1  → solo informe, sin purge
@@ -207,7 +207,7 @@ module.exports = async function handler(req, res) {
       const wd = madridWeekday(now)
       const { day: madridDay } = madridParts(now)
       informes = { weekly: null, monthly: null }
-      // Semanal programado: lunes (ambos crons) + martes catch-up
+      // Semanal garantizado: lunes ~14:00 Madrid (cron 13:00 UTC) + martes catch-up
       if (wd === 'Mon' || wd === 'Tue') {
         informes.weekly = await maybeTriggerWeeklyMondayBackup(now)
       }
