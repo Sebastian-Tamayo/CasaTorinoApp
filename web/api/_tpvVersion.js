@@ -9,7 +9,7 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-19-tpv-alert-sounds'
+const required = '2026-12-19-tpv-two-tones'
 const message =
   'Actualiza — Reservas y Encargos al entrar desde TPV'
 
