@@ -3927,7 +3927,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-18-tpv-rq-split'
+      const TPV_CLIENT_VERSION = '2026-12-19-tpv-alert-sounds'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -4097,13 +4097,16 @@
       // —— Audio TPV (móvil/TV: hay que desbloquear con un toque) ——
       let tpvAudioCtx = null
       let tpvAudioUnlocked = false
-      let tpvBeepUrl = null
+      const tpvBeepUrlCache = new Map()
+      let tpvAlertSoundTick = 0
 
-      function buildBeepUrl() {
-        if (tpvBeepUrl) return tpvBeepUrl
+      /** WAV corto con 1–2 frecuencias (fallback HTMLAudio en TV/móvil). */
+      function buildBeepUrlWithFreqs(freqs = [880, 1320], duration = 0.22) {
+        const key = `${freqs.join('-')}|${duration}`
+        if (tpvBeepUrlCache.has(key)) return tpvBeepUrlCache.get(key)
+        let url = null
         try {
           const sampleRate = 22050
-          const duration = 0.22
           const n = Math.floor(sampleRate * duration)
           const dataSize = n * 2
           const buf = new ArrayBuffer(44 + dataSize)
@@ -4122,19 +4125,26 @@
           v.setUint16(34, 16, true)
           w(36, 'data')
           v.setUint32(40, dataSize, true)
+          const tones = freqs.map((f, idx) => ({ f, g: 0.34 / freqs.length + idx * 0.04 }))
           for (let i = 0; i < n; i++) {
             const t = i / sampleRate
             const env = Math.min(1, i / 180) * Math.min(1, (n - i) / 500)
-            // doble tono (alarma corta)
-            const sample =
-              (Math.sin(2 * Math.PI * 880 * t) * 0.35 + Math.sin(2 * Math.PI * 1320 * t) * 0.28) * env
-            v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true)
+            let sample = 0
+            for (const tone of tones) {
+              sample += Math.sin(2 * Math.PI * tone.f * t) * tone.g
+            }
+            v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * env * 32767, true)
           }
-          tpvBeepUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))
+          url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))
         } catch {
-          tpvBeepUrl = null
+          url = null
         }
-        return tpvBeepUrl
+        tpvBeepUrlCache.set(key, url)
+        return url
+      }
+
+      function buildBeepUrl() {
+        return buildBeepUrlWithFreqs([880, 1320])
       }
 
       async function unlockTpvAudio() {
@@ -10137,29 +10147,149 @@
       const activePickups = new Map() // id -> pickup
       let pickupAlarmTimer = null
 
-      async function playPickupSound() {
+      /**
+       * Perfiles de aviso TPV (rotan para no sonar siempre igual).
+       * kitchen = cocina listo · reserva = mesa web · encargo = encargo web/staff
+       */
+      const TPV_ALERT_SOUND_BANK = {
+        kitchen: [
+          {
+            wave: 'square',
+            pattern: [
+              { f: 880, dur: 0.16, gap: 0.06, vol: 0.34 },
+              { f: 1175, dur: 0.16, gap: 0.06, vol: 0.36 },
+              { f: 1480, dur: 0.22, gap: 0.12, vol: 0.38 },
+              { f: 880, dur: 0.16, gap: 0.06, vol: 0.34 },
+              { f: 1480, dur: 0.28, gap: 0, vol: 0.4 },
+            ],
+            wavFreqs: [880, 1320],
+            vibe: [120, 60, 120, 60, 200, 80, 240],
+          },
+          {
+            wave: 'triangle',
+            pattern: [
+              { f: 740, dur: 0.12, gap: 0.05, vol: 0.32 },
+              { f: 988, dur: 0.12, gap: 0.05, vol: 0.34 },
+              { f: 1245, dur: 0.18, gap: 0.08, vol: 0.36 },
+              { f: 988, dur: 0.14, gap: 0, vol: 0.34 },
+            ],
+            wavFreqs: [740, 988, 1245],
+            vibe: [90, 50, 90, 50, 160],
+          },
+          {
+            wave: 'sawtooth',
+            pattern: [
+              { f: 659, dur: 0.1, gap: 0.04, vol: 0.3 },
+              { f: 784, dur: 0.1, gap: 0.04, vol: 0.32 },
+              { f: 988, dur: 0.1, gap: 0.04, vol: 0.34 },
+              { f: 1319, dur: 0.2, gap: 0, vol: 0.36 },
+            ],
+            wavFreqs: [659, 988],
+            vibe: [70, 40, 70, 40, 130, 60, 180],
+          },
+        ],
+        reserva: [
+          {
+            wave: 'sine',
+            pattern: [
+              { f: 523, dur: 0.18, gap: 0.08, vol: 0.38 },
+              { f: 659, dur: 0.22, gap: 0.1, vol: 0.4 },
+              { f: 784, dur: 0.26, gap: 0, vol: 0.42 },
+            ],
+            wavFreqs: [523, 659],
+            vibe: [100, 80, 140],
+          },
+          {
+            wave: 'sine',
+            pattern: [
+              { f: 440, dur: 0.14, gap: 0.06, vol: 0.36 },
+              { f: 554, dur: 0.14, gap: 0.06, vol: 0.38 },
+              { f: 659, dur: 0.2, gap: 0.12, vol: 0.4 },
+              { f: 880, dur: 0.24, gap: 0, vol: 0.38 },
+            ],
+            wavFreqs: [440, 659, 880],
+            vibe: [80, 60, 80, 60, 120],
+          },
+          {
+            wave: 'triangle',
+            pattern: [
+              { f: 587, dur: 0.16, gap: 0.07, vol: 0.35 },
+              { f: 740, dur: 0.2, gap: 0, vol: 0.4 },
+            ],
+            wavFreqs: [587, 740],
+            vibe: [110, 70, 110],
+          },
+        ],
+        encargo: [
+          {
+            wave: 'sine',
+            pattern: [
+              { f: 392, dur: 0.15, gap: 0.07, vol: 0.36 },
+              { f: 494, dur: 0.15, gap: 0.07, vol: 0.38 },
+              { f: 587, dur: 0.22, gap: 0, vol: 0.4 },
+            ],
+            wavFreqs: [392, 494, 587],
+            vibe: [90, 70, 90, 70, 130],
+          },
+          {
+            wave: 'triangle',
+            pattern: [
+              { f: 349, dur: 0.12, gap: 0.05, vol: 0.34 },
+              { f: 440, dur: 0.16, gap: 0.08, vol: 0.36 },
+              { f: 523, dur: 0.2, gap: 0, vol: 0.38 },
+            ],
+            wavFreqs: [349, 523],
+            vibe: [70, 55, 70, 55, 110],
+          },
+          {
+            wave: 'square',
+            pattern: [
+              { f: 466, dur: 0.11, gap: 0.05, vol: 0.28 },
+              { f: 587, dur: 0.18, gap: 0.1, vol: 0.32 },
+              { f: 698, dur: 0.22, gap: 0, vol: 0.34 },
+            ],
+            wavFreqs: [466, 587],
+            vibe: [60, 45, 100, 50, 120],
+          },
+        ],
+      }
+
+      function pickTpvAlertPreset(category) {
+        const bank = TPV_ALERT_SOUND_BANK[category] || TPV_ALERT_SOUND_BANK.kitchen
+        tpvAlertSoundTick += 1
+        return bank[(tpvAlertSoundTick - 1) % bank.length]
+      }
+
+      function reservaAlertSoundCategory() {
+        const list = [...activeReservaAlerts.values()]
+        const enc = list.filter((a) => String(a.kind || '').toLowerCase() === 'encargo')
+        const res = list.filter((a) => String(a.kind || '').toLowerCase() !== 'encargo')
+        if (enc.length && !res.length) return 'encargo'
+        if (res.length && !enc.length) return 'reserva'
+        return tpvAlertSoundTick % 2 === 0 ? 'reserva' : 'encargo'
+      }
+
+      async function playTpvAlertSound(category = 'kitchen') {
+        const preset = pickTpvAlertPreset(category)
         try { await unlockTpvAudio() } catch {}
 
-        // 1) HTMLAudio (más fiable en Chrome móvil / Android TV)
         try {
-          const url = buildBeepUrl()
+          const url = buildBeepUrlWithFreqs(preset.wavFreqs || [880, 1320], 0.2)
           if (url) {
-            const playOnce = (delay, vol) => {
+            const delays = preset.pattern.length > 3 ? [0, 260, 520] : [0, 220]
+            delays.forEach((delay, i) => {
               setTimeout(() => {
                 try {
                   const a = new Audio(url)
-                  a.volume = vol
+                  a.volume = 0.85 + i * 0.05
+                  a.playbackRate = 0.95 + (i % 2) * 0.08
                   a.play().catch(() => {})
                 } catch {}
               }, delay)
-            }
-            playOnce(0, 1)
-            playOnce(280, 1)
-            playOnce(560, 1)
+            })
           }
         } catch {}
 
-        // 2) WebAudio (alarma más marcada)
         try {
           const Ctx = window.AudioContext || window.webkitAudioContext
           if (!Ctx) return
@@ -10169,18 +10299,11 @@
           }
           if (ctx.state !== 'running') return
 
-          const pattern = [
-            { f: 880, dur: 0.16, gap: 0.06, vol: 0.34 },
-            { f: 1175, dur: 0.16, gap: 0.06, vol: 0.36 },
-            { f: 1480, dur: 0.22, gap: 0.12, vol: 0.38 },
-            { f: 880, dur: 0.16, gap: 0.06, vol: 0.34 },
-            { f: 1480, dur: 0.28, gap: 0.0, vol: 0.40 },
-          ]
           let t = ctx.currentTime + 0.02
-          for (const step of pattern) {
+          for (const step of preset.pattern) {
             const o = ctx.createOscillator()
             const g = ctx.createGain()
-            o.type = 'square'
+            o.type = preset.wave || 'square'
             o.frequency.setValueAtTime(step.f, t)
             g.gain.setValueAtTime(0.0001, t)
             g.gain.exponentialRampToValueAtTime(step.vol, t + 0.02)
@@ -10189,11 +10312,15 @@
             g.connect(ctx.destination)
             o.start(t)
             o.stop(t + step.dur + 0.02)
-            t += step.dur + step.gap
+            t += step.dur + (step.gap || 0)
           }
         } catch {}
 
-        try { navigator.vibrate?.([120, 60, 120, 60, 200, 80, 240]) } catch {}
+        try { navigator.vibrate?.(preset.vibe || [100, 60, 120]) } catch {}
+      }
+
+      function playPickupSound() {
+        return playTpvAlertSound('kitchen')
       }
 
       function startPickupAlarmLoop() {
@@ -10281,7 +10408,7 @@
             reservaAlarmTimer = null
             return
           }
-          playPickupSound()
+          playTpvAlertSound(reservaAlertSoundCategory())
         }, 3500)
       }
 
@@ -10377,7 +10504,7 @@
               if (p && p.id) activePickups.set(p.id, p)
             }
             renderPickupAlert()
-            playPickupSound()
+            playTpvAlertSound('kitchen')
           },
         )
         window.CasaTorinoReservaAlertSync?.start(
@@ -10400,7 +10527,18 @@
               if (a && a.id) activeReservaAlerts.set(a.id, a)
             }
             renderReservaAlert()
-            playPickupSound()
+            const encOnly =
+              newAlerts.every((a) => String(a.kind || '').toLowerCase() === 'encargo') &&
+              newAlerts.length
+            const resOnly =
+              newAlerts.every((a) => String(a.kind || '').toLowerCase() !== 'encargo') &&
+              newAlerts.length
+            playTpvAlertSound(
+              encOnly ? 'encargo' : resOnly ? 'reserva' : 'reserva',
+            )
+            if (!encOnly && !resOnly && newAlerts.length > 1) {
+              setTimeout(() => playTpvAlertSound('encargo'), 400)
+            }
           },
         )
       }
