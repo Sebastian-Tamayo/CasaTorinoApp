@@ -13,6 +13,10 @@ Reglas de estilo y operación. Van **junto con** `produccion.mdc` y `recomendaci
 - **Comunicación del agente** con el equipo del repo: siempre en español (respuestas, commits descriptivos, PRs, comentarios).
 - APIs: `error` y textos devueltos al cliente en español cuando los lee un humano.
 
+## Prioridad explícita del equipo
+
+- **No romper producción** por encima de features o velocidad (ver `produccion.mdc`): dif mínimo, sin refactors de paso, probar smoke cuando toque runtime, tres deploys Vercel separados (`web/`, `reservas/`, `erp/`).
+
 ## Web pública (tema claro)
 
 - La web pública **SIEMPRE** en tema claro/crema: fondo **`#fff8e8`**, `--bg` / `--card` en `web/styles.css`.
