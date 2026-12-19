@@ -36,6 +36,11 @@
     }
     .reserve-page .msg.ok.success-panel strong { display: block; font-size: 1.12rem; margin-bottom: .45rem; }
     .reserve-page .msg.err { background: rgba(220,38,38,.1); color: var(--red); }
+    .reserve-page .msg.warn {
+      background: rgba(234,179,8,.14); color: #92400e; border: 1px solid rgba(234,179,8,.35);
+    }
+    .reserve-page .fecha-aviso { margin-top: .5rem; }
+    .reserve-page .fecha-aviso a { color: #0369a1; font-weight: 800; }
     .reserve-page .alt-link { margin-top: 1rem; text-align: center; font-size: .9rem; font-weight: 600; }
     .reserve-page .alt-link a { color: var(--gold-2); }
     .reserve-page .btn-ghost {
@@ -63,6 +68,7 @@
 
       <label for="fecha">Fecha</label>
       <input id="fecha" name="fecha" type="date" required />
+      <div id="fechaAviso" class="msg warn fecha-aviso" hidden role="alert"></div>
 
       <label for="hora">Hora</label>
       <input id="hora" name="hora" type="time" required step="300" />
@@ -83,8 +89,10 @@
     <p class="alt-link">¿Comida para llevar? <a href="encargar.html">Encargar comida</a></p>
   </main>
 
+  <script src="navidad-2026-rules.js"></script>
   <script>
     (() => {
+      const NAV = window.CasaTorinoNavidad2026
       const API = 'https://reservas-casatorino.vercel.app/api/reservas'
       const CAP_API = 'https://reservas-casatorino.vercel.app/api/reservas-capacity'
       const horaInput = document.getElementById('hora')
@@ -156,7 +164,26 @@
       fecha.value = today.day
       horaInput.value = defaultHora()
 
+      const fechaAviso = document.getElementById('fechaAviso')
+      const submitBtn = document.getElementById('submitBtn')
+
+      function syncFechaNavidad() {
+        if (!NAV?.isReservaCerrada?.(fecha.value)) {
+          fechaAviso.hidden = true
+          fechaAviso.textContent = ''
+          submitBtn.disabled = false
+          return false
+        }
+        fechaAviso.hidden = false
+        fechaAviso.innerHTML =
+          `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} ` +
+          '<a href="encargar.html">Encargar comida</a>.'
+        submitBtn.disabled = true
+        return true
+      }
+
       async function refreshCap() {
+        if (syncFechaNavidad()) return
         const hint = document.getElementById('capHint')
         const hora = normalizeHora(horaInput.value)
         if (!hora || !isServicioHora(hora)) {
@@ -175,14 +202,16 @@
           hint.textContent = CAP_FALLBACK
         }
       }
-      fecha.addEventListener('change', refreshCap)
+      fecha.addEventListener('change', () => {
+        syncFechaNavidad()
+        void refreshCap()
+      })
       horaInput.addEventListener('change', refreshCap)
       horaInput.addEventListener('input', refreshCap)
       refreshCap()
 
       const form = document.getElementById('form')
       const msg = document.getElementById('msg')
-      const submitBtn = document.getElementById('submitBtn')
       let sending = false
 
       function showError(text) {
@@ -209,9 +238,12 @@
           form.reset()
           fecha.value = madridParts().day
           horaInput.value = defaultHora()
+          syncFechaNavidad()
           refreshCap()
         })
       }
+
+      syncFechaNavidad()
 
       form.addEventListener('submit', async (e) => {
         e.preventDefault()
@@ -226,6 +258,13 @@
           personas: Number(document.getElementById('personas').value) || 2,
           notas: document.getElementById('notas').value.trim(),
           creadoPor: 'web',
+        }
+        if (NAV?.isReservaCerrada?.(payload.fecha)) {
+          showError(
+            `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} Puedes ir a encargar.html.`,
+          )
+          syncFechaNavidad()
+          return
         }
         if (!payload.nombre) {
           showError('El nombre es obligatorio.')
