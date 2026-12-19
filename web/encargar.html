@@ -32,6 +32,10 @@
     }
     .reserve-page .msg.ok.success-panel strong { display: block; font-size: 1.12rem; margin-bottom: .45rem; }
     .reserve-page .msg.err { background: rgba(220,38,38,.1); color: var(--red); }
+    .reserve-page .msg.warn {
+      background: rgba(234,179,8,.14); color: #92400e; border: 1px solid rgba(234,179,8,.35);
+    }
+    .reserve-page .fecha-aviso { margin-top: .5rem; font-size: .9rem; line-height: 1.45; }
     .reserve-page .cap { font-size: .82rem; color: var(--muted); font-weight: 600; margin-top: .35rem; }
     .top-back { display: inline-flex; gap: .4rem; align-items: center; color: var(--muted); text-decoration: none; font-weight: 700; font-size: .9rem; margin-bottom: .75rem; }
     .top-back:hover { color: var(--gold-2); }
@@ -62,6 +66,7 @@
 
       <label for="fecha">Fecha de recogida</label>
       <input id="fecha" name="fecha" type="date" required />
+      <div id="fechaAviso" class="msg warn fecha-aviso" hidden role="status"></div>
 
       <label for="hora">Hora aproximada</label>
       <input id="hora" name="hora" type="time" required step="300" />
@@ -81,8 +86,10 @@
     <p class="alt-link">¿Vienes a comer en mesa? <a href="reservar.html">Reservar mesa</a></p>
   </main>
 
+  <script src="navidad-2026-rules.js"></script>
   <script>
     (() => {
+      const NAV = window.CasaTorinoNavidad2026
       const API = 'https://reservas-casatorino.vercel.app/api/encargos'
       const form = document.getElementById('form')
       const msg = document.getElementById('msg')
@@ -108,9 +115,26 @@
         return h
       }
 
+      const fechaAviso = document.getElementById('fechaAviso')
+
+      function syncFechaNavidad() {
+        if (!NAV?.isReservaCerrada?.(fecha.value)) {
+          fechaAviso.hidden = true
+          fechaAviso.textContent = ''
+          return
+        }
+        fechaAviso.hidden = false
+        fechaAviso.innerHTML = [
+          NAV.MSGS.encargoReservasCerradas,
+          NAV.MSGS.encargoSinLechona,
+        ].join(' ')
+      }
+
       fecha.min = madridDay()
       fecha.value = madridDay()
       horaInput.value = '14:00'
+      fecha.addEventListener('change', syncFechaNavidad)
+      syncFechaNavidad()
 
       function showError(text) {
         form.hidden = false
@@ -136,6 +160,7 @@
           form.reset()
           fecha.value = madridDay()
           horaInput.value = '14:00'
+          syncFechaNavidad()
         })
       }
 
