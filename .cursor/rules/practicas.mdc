@@ -7,6 +7,12 @@ alwaysApply: true
 
 Reglas de estilo y operación. Van **junto con** `produccion.mdc` y `recomendaciones.mdc` (ver `global-obligatorias.mdc`).
 
+## Idioma (es-ES)
+
+- **Todo lo que ve el personal y el cliente** en pantalla: español de España (mensajes, botones, avisos, toasts, confirmaciones). Sin inglés en UI salvo nombres técnicos inevitables (p. ej. «WhatsApp»).
+- **Comunicación del agente** con el equipo del repo: siempre en español (respuestas, commits descriptivos, PRs, comentarios).
+- APIs: `error` y textos devueltos al cliente en español cuando los lee un humano.
+
 ## Web pública (tema claro)
 
 - La web pública **SIEMPRE** en tema claro/crema: fondo **`#fff8e8`**, `--bg` / `--card` en `web/styles.css`.
