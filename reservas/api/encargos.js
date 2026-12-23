@@ -7,6 +7,10 @@
  */
 import { randomUUID } from 'node:crypto'
 import {
+  encargoWebPermitido,
+  validateEncargoHoraNochevieja,
+} from '../server/fechas-especiales.js'
+import {
   cors,
   listEncargos,
   createEncargo,
@@ -58,6 +62,20 @@ export default async function handler(req, res) {
         return res.status(400).json({ error: 'Indica qué encargan (comida / detalle)' })
       }
       const { nombre, telefono, fecha, hora, personas, notas, creadoPor, now } = fields
+
+      if (!body.force && creadoPor === 'web') {
+        const gate = encargoWebPermitido(fecha)
+        if (!gate.ok) {
+          return res.status(403).json({
+            error: gate.error,
+            encargo31Cerrado: Boolean(gate.encargo31Cerrado),
+          })
+        }
+        const horaGate = validateEncargoHoraNochevieja(fecha, hora)
+        if (!horaGate.ok) {
+          return res.status(400).json({ error: horaGate.error })
+        }
+      }
 
       const item = {
         id: randomUUID(),

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import {
   isReservaMesaCerrada,
   mensajeReservaMesaCerrada,
+  isHoraReservaWebOk,
+  mensajeReservaNocheviejaHora,
 } from '../server/fechas-especiales.js'
 import {
   cors,
@@ -65,6 +67,16 @@ export default async function handler(req, res) {
           error: mensajeReservaMesaCerrada(fecha),
           fechaCerrada: true,
         })
+      }
+
+      if (!body.force && creadoPor === 'web') {
+        const horaNv = isHoraReservaWebOk(fecha, hora)
+        if (horaNv === false) {
+          return res.status(403).json({
+            error: mensajeReservaNocheviejaHora(),
+            nocheviejaHora: true,
+          })
+        }
       }
 
       // Aforo por franja (solo si llega desde web u omitido; staff puede forzar con force:true)

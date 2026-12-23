@@ -1,12 +1,80 @@
-/** Nochebuena: sin reservas web de mesa (staff puede force:true). */
+/** Reglas fechas especiales (web + API reservas/encargos). Zona: Europe/Madrid. */
+
 export const RESERVA_MESA_CERRADA = ['2026-12-24']
 
+/** Recogida / servicio 31-dic-2026 */
+export const FECHA_NOCHEVIEJA = '2026-12-31'
+
+/** Último día (inclusive) para encargar por web con recogida el 31 */
+export const ENCARGO_31_PEDIDO_HASTA = '2026-12-26'
+
+export function madridDayId(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d)
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(dt)
+}
+
 export function isReservaMesaCerrada(fecha) {
-  const d = String(fecha || '').slice(0, 10)
-  return RESERVA_MESA_CERRADA.includes(d)
+  const day = String(fecha || '').slice(0, 10)
+  return RESERVA_MESA_CERRADA.includes(day)
 }
 
 export function mensajeReservaMesaCerrada(fecha) {
   if (!isReservaMesaCerrada(fecha)) return ''
   return 'Ya no quedan más reservas para el día 24. Puedes encargar comida para llevar en la web.'
+}
+
+export function isNochevieja(fecha) {
+  return String(fecha || '').slice(0, 10) === FECHA_NOCHEVIEJA
+}
+
+function minutesHm(hm) {
+  const [hh, mm] = String(hm || '').split(':').map(Number)
+  if (!Number.isFinite(hh) || !Number.isFinite(mm)) return NaN
+  return hh * 60 + mm
+}
+
+/** null = usar horario habitual comida/cena (validar en cliente). */
+export function isHoraReservaWebOk(fecha, hora) {
+  if (!isNochevieja(fecha)) return null
+  const m = minutesHm(hora)
+  if (!Number.isFinite(m)) return false
+  return m >= minutesHm('13:00') && m <= minutesHm('17:00')
+}
+
+export function mensajeReservaNocheviejaHora() {
+  return 'El 31 de diciembre solo hay reservas de 13:00 a 17:00 (cocina abierta en ese horario).'
+}
+
+export function isEncargo31PedidoAbierto(now = new Date()) {
+  return madridDayId(now) <= ENCARGO_31_PEDIDO_HASTA
+}
+
+export function encargoWebPermitido(fecha, now = new Date()) {
+  if (!isNochevieja(fecha)) return { ok: true }
+  if (!isEncargo31PedidoAbierto(now)) {
+    return {
+      ok: false,
+      error:
+        'Los encargos con recogida el 31 solo se aceptan por web hasta el sábado 26 de diciembre inclusive. Llámanos o WhatsApp si necesitas ayuda.',
+      encargo31Cerrado: true,
+    }
+  }
+  return { ok: true }
+}
+
+export function validateEncargoHoraNochevieja(fecha, hora) {
+  if (!isNochevieja(fecha)) return { ok: true }
+  const m = minutesHm(hora)
+  if (!Number.isFinite(m) || m > minutesHm('23:59')) {
+    return {
+      ok: false,
+      error: 'La recogida el 31 puede ser hasta las 23:59.',
+    }
+  }
+  return { ok: true }
 }
