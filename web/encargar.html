@@ -52,7 +52,7 @@
     <a class="top-back" href="index.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     <img src="assets/logo.jpg" alt="Casa Torino" width="72" height="72" style="border-radius:50%;border:2px solid var(--gold);object-fit:cover" />
     <h1>Encargar comida</h1>
-    <p class="lead">Para llevar o recoger en local. Indica qué quieres y cuándo pasas. Necesitamos tu teléfono para confirmar el encargo y enviarte la señal al restaurante.</p>
+    <p class="lead">Para llevar o recoger en local. Indica qué quieres y cuándo pasas. Solicitaremos una parte en concepto de adelanto; te hablaremos por WhatsApp.</p>
 
     <form id="form" novalidate>
       <label for="nombre">Nombre</label>
@@ -60,7 +60,7 @@
 
       <label for="telefono">Teléfono *</label>
       <input id="telefono" name="telefono" type="tel" autocomplete="tel" maxlength="20" required inputmode="tel" />
-      <p class="cap">Obligatorio: sin teléfono no podemos aceptar el encargo (señal / Bizum al restaurante).</p>
+      <p class="cap">Obligatorio para contactarte por WhatsApp (adelanto del encargo).</p>
 
       <label for="notas">Qué encargas *</label>
       <textarea id="notas" name="notas" required maxlength="400" placeholder="Ej. 2 bandejas paisa, tamales…"></textarea>
@@ -167,7 +167,7 @@
         msg.innerHTML =
           '<strong>Ha realizado su encargo correctamente.</strong>' +
           (codigo ? ` Referencia <strong>${codigo}</strong>.` : '') +
-          ' Te confirmaremos por teléfono si hace falta.' +
+          ' Te contactaremos por WhatsApp para el adelanto.' +
           '<button type="button" class="btn-ghost" id="otroEncargo">Hacer otro encargo</button>'
         msg.hidden = false
         msg.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -203,7 +203,7 @@
         }
         if (!telefonoValido(payload.telefono)) {
           showError(
-            'El teléfono es obligatorio (mínimo 9 dígitos). Lo necesitamos para la señal al restaurante.',
+            'El teléfono es obligatorio (mínimo 9 dígitos). Te escribiremos por WhatsApp.',
           )
           document.getElementById('telefono')?.focus()
           return

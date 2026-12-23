@@ -72,7 +72,7 @@ export default async function handler(req, res) {
         if (!telefonoWebValido(telefono)) {
           return res.status(400).json({
             error:
-              'El teléfono es obligatorio en encargos web (mínimo 9 dígitos). Lo necesitamos para la señal al restaurante.',
+              'El teléfono es obligatorio en encargos web (mínimo 9 dígitos). Te contactaremos por WhatsApp.',
           })
         }
         const gate = encargoWebPermitido(fecha)
