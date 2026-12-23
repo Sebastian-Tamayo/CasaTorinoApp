@@ -423,6 +423,8 @@ try {
   assert.ok(encWeb.includes('/api/encargos'))
   assert.ok(encWeb.includes('Ha realizado su encargo correctamente'))
   assert.ok(encWeb.includes("creadoPor: 'web'"))
+  assert.ok(encWeb.includes('telefonoValido'))
+  assert.ok(encWeb.includes('id="telefono"') && encWeb.includes('required'))
   assert.ok(encWeb.includes('encargoSinLechona') || fs.readFileSync(path.join(root, 'navidad-2026-rules.js'), 'utf8').includes('encargoSinLechona'))
   const fechasEsp = fs.readFileSync(path.join(root, '../reservas/server/fechas-especiales.js'), 'utf8')
   assert.ok(fechasEsp.includes('2026-12-24'))

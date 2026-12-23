@@ -38,6 +38,11 @@ function normalizeEncargoFields(body) {
   return { nombre, telefono, fecha, hora, personas, notas, creadoPor, now }
 }
 
+function telefonoWebValido(tel) {
+  const digits = String(tel || '').replace(/\D/g, '')
+  return digits.length >= 9
+}
+
 export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(200).end()
@@ -64,6 +69,12 @@ export default async function handler(req, res) {
       const { nombre, telefono, fecha, hora, personas, notas, creadoPor, now } = fields
 
       if (!body.force && creadoPor === 'web') {
+        if (!telefonoWebValido(telefono)) {
+          return res.status(400).json({
+            error:
+              'El teléfono es obligatorio en encargos web (mínimo 9 dígitos). Lo necesitamos para la señal al restaurante.',
+          })
+        }
         const gate = encargoWebPermitido(fecha)
         if (!gate.ok) {
           return res.status(403).json({
