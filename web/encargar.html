@@ -52,14 +52,15 @@
     <a class="top-back" href="index.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     <img src="assets/logo.jpg" alt="Casa Torino" width="72" height="72" style="border-radius:50%;border:2px solid var(--gold);object-fit:cover" />
     <h1>Encargar comida</h1>
-    <p class="lead">Para llevar o recoger en local. Indica qué quieres y cuándo pasas.</p>
+    <p class="lead">Para llevar o recoger en local. Indica qué quieres y cuándo pasas. Necesitamos tu teléfono para confirmar el encargo y enviarte la señal al restaurante.</p>
 
     <form id="form" novalidate>
       <label for="nombre">Nombre</label>
       <input id="nombre" name="nombre" required autocomplete="name" maxlength="80" />
 
-      <label for="telefono">Teléfono (recomendado)</label>
-      <input id="telefono" name="telefono" type="tel" autocomplete="tel" maxlength="20" />
+      <label for="telefono">Teléfono *</label>
+      <input id="telefono" name="telefono" type="tel" autocomplete="tel" maxlength="20" required inputmode="tel" />
+      <p class="cap">Obligatorio: sin teléfono no podemos aceptar el encargo (señal / Bizum al restaurante).</p>
 
       <label for="notas">Qué encargas *</label>
       <textarea id="notas" name="notas" required maxlength="400" placeholder="Ej. 2 bandejas paisa, tamales…"></textarea>
@@ -105,6 +106,11 @@
           month: '2-digit',
           day: '2-digit',
         }).format(new Date())
+      }
+
+      function telefonoValido(tel) {
+        const digits = String(tel || '').replace(/\D/g, '')
+        return digits.length >= 9
       }
 
       function normalizeHora(raw) {
@@ -193,6 +199,13 @@
 
         if (!payload.nombre) {
           showError('El nombre es obligatorio.')
+          return
+        }
+        if (!telefonoValido(payload.telefono)) {
+          showError(
+            'El teléfono es obligatorio (mínimo 9 dígitos). Lo necesitamos para la señal al restaurante.',
+          )
+          document.getElementById('telefono')?.focus()
           return
         }
         if (!payload.notas) {
