@@ -70,10 +70,10 @@ export function encargoWebPermitido(fecha, now = new Date()) {
 export function validateEncargoHoraNochevieja(fecha, hora) {
   if (!isNochevieja(fecha)) return { ok: true }
   const m = minutesHm(hora)
-  if (!Number.isFinite(m) || m > minutesHm('23:59')) {
+  if (!Number.isFinite(m) || m > minutesHm('20:00')) {
     return {
       ok: false,
-      error: 'La recogida el 31 puede ser hasta las 23:59.',
+      error: 'La recogida el 31 puede ser hasta las 20:00.',
     }
   }
   return { ok: true }
