@@ -137,12 +137,20 @@
         return hh * 60 + mm
       }
 
-      /** Servicio real: comida + cena (sin hueco de la tarde en el selector). */
-      function isServicioHora(hm) {
+      /** Servicio real: comida + cena; 31-dic solo 13:00–17:00. */
+      function isServicioHora(hm, fechaDia) {
         const m = minutesOf(hm)
+        if (NAV?.isNochevieja?.(fechaDia || fecha.value)) {
+          return NAV.isHoraReservaNocheviejaOk(hm)
+        }
         const comida = m >= minutesOf('12:00') && m <= minutesOf('15:30')
         const cena = m >= minutesOf('19:00') && m <= minutesOf('22:30')
         return comida || cena
+      }
+
+      function capHintForFecha(fechaDia) {
+        if (NAV?.isNochevieja?.(fechaDia)) return NAV.MSGS.reservaNochevieja
+        return CAP_FALLBACK
       }
 
       function defaultHora() {
@@ -168,26 +176,39 @@
       const submitBtn = document.getElementById('submitBtn')
 
       function syncFechaNavidad() {
-        if (!NAV?.isReservaCerrada?.(fecha.value)) {
-          fechaAviso.hidden = true
-          fechaAviso.textContent = ''
+        const hint = document.getElementById('capHint')
+        if (NAV?.isReservaCerrada?.(fecha.value)) {
+          fechaAviso.hidden = false
+          fechaAviso.innerHTML =
+            `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} ` +
+            '<a href="encargar.html">Encargar comida</a>.'
+          submitBtn.disabled = true
+          hint.textContent = CAP_FALLBACK
+          return true
+        }
+        if (NAV?.isNochevieja?.(fecha.value)) {
+          fechaAviso.hidden = false
+          fechaAviso.textContent = NAV.MSGS.reservaNochevieja
           submitBtn.disabled = false
+          hint.textContent = capHintForFecha(fecha.value)
+          if (!isServicioHora(horaInput.value, fecha.value)) {
+            horaInput.value = '14:00'
+          }
           return false
         }
-        fechaAviso.hidden = false
-        fechaAviso.innerHTML =
-          `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} ` +
-          '<a href="encargar.html">Encargar comida</a>.'
-        submitBtn.disabled = true
-        return true
+        fechaAviso.hidden = true
+        fechaAviso.textContent = ''
+        submitBtn.disabled = false
+        hint.textContent = CAP_FALLBACK
+        return false
       }
 
       async function refreshCap() {
         if (syncFechaNavidad()) return
         const hint = document.getElementById('capHint')
         const hora = normalizeHora(horaInput.value)
-        if (!hora || !isServicioHora(hora)) {
-          hint.textContent = CAP_FALLBACK
+        if (!hora || !isServicioHora(hora, fecha.value)) {
+          hint.textContent = capHintForFecha(fecha.value)
           return
         }
         try {
@@ -275,8 +296,12 @@
           horaInput.focus()
           return
         }
-        if (!isServicioHora(hora)) {
-          showError('Horario de reservas: comida 12:00–15:30 o cena 19:00–22:30.')
+        if (!isServicioHora(hora, payload.fecha)) {
+          showError(
+            NAV?.isNochevieja?.(payload.fecha)
+              ? NAV.MSGS.reservaNochevieja
+              : 'Horario de reservas: comida 12:00–15:30 o cena 19:00–22:30.',
+          )
           horaInput.focus()
           return
         }

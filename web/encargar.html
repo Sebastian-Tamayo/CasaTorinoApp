@@ -118,16 +118,27 @@
       const fechaAviso = document.getElementById('fechaAviso')
 
       function syncFechaNavidad() {
-        if (!NAV?.isReservaCerrada?.(fecha.value)) {
+        const parts = []
+        let block = false
+        if (NAV?.isReservaCerrada?.(fecha.value)) {
+          parts.push(NAV.MSGS.encargoReservasCerradas, NAV.MSGS.encargoSinLechona)
+        }
+        if (NAV?.isNochevieja?.(fecha.value)) {
+          parts.push(NAV.MSGS.encargo31Pedido)
+          if (!NAV.isEncargo31PedidoAbierto()) {
+            parts.push(NAV.MSGS.encargo31Cerrado)
+            block = true
+          }
+        }
+        if (!parts.length) {
           fechaAviso.hidden = true
           fechaAviso.textContent = ''
+          submitBtn.disabled = false
           return
         }
         fechaAviso.hidden = false
-        fechaAviso.innerHTML = [
-          NAV.MSGS.encargoReservasCerradas,
-          NAV.MSGS.encargoSinLechona,
-        ].join(' ')
+        fechaAviso.textContent = parts.join(' ')
+        submitBtn.disabled = block
       }
 
       fecha.min = madridDay()
@@ -186,6 +197,11 @@
         }
         if (!payload.notas) {
           showError('Indica qué encargas (comida / detalle).')
+          return
+        }
+        if (NAV?.isNochevieja?.(payload.fecha) && !NAV.isEncargo31PedidoAbierto()) {
+          showError(NAV.MSGS.encargo31Cerrado)
+          syncFechaNavidad()
           return
         }
 
