@@ -204,6 +204,14 @@
           syncFechaNavidad()
           return
         }
+        if (
+          NAV?.isNochevieja?.(payload.fecha) &&
+          !NAV.isHoraEncargoNocheviejaOk?.(payload.hora)
+        ) {
+          showError('La recogida el 31 puede ser hasta las 20:00.')
+          horaInput.focus()
+          return
+        }
 
         sending = true
         submitBtn.disabled = true

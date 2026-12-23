@@ -21,7 +21,7 @@
     reservaNochevieja:
       'El 31 de diciembre cocina abierta de 13:00 a 17:00. Solo puedes reservar mesa en ese horario.',
     encargo31Pedido:
-      'Encargar para recoger el 31: solo hasta el sábado 26 de diciembre (inclusive). Recogida el 31 hasta las 23:59.',
+      'Encargar para recoger el 31: solo hasta el sábado 26 de diciembre (inclusive). Recogida el 31 hasta las 20:00.',
     encargo31Cerrado:
       'Ya no aceptamos encargos por web con recogida el 31 de diciembre. El plazo terminó el sábado 26.',
   }
@@ -57,6 +57,11 @@
     return m >= minutesHm('13:00') && m <= minutesHm('17:00')
   }
 
+  function isHoraEncargoNocheviejaOk(hora) {
+    const m = minutesHm(hora)
+    return Number.isFinite(m) && m <= minutesHm('20:00')
+  }
+
   window.CasaTorinoNavidad2026 = {
     FECHA_CERRADA,
     FECHA_NOCHEVIEJA,
@@ -66,6 +71,7 @@
     isNochevieja,
     isEncargo31PedidoAbierto,
     isHoraReservaNocheviejaOk,
+    isHoraEncargoNocheviejaOk,
     madridDay,
   }
 })()
