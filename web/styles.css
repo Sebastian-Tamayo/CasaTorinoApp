@@ -433,13 +433,13 @@ a { color: inherit; }
   display: block;
   background: #fff;
 }
-/* Pósters verticales (felicitación, etc.): foto completa */
+/* Pósters (felicitación, etc.): foto completa — ratio vía --menu-poster-ar */
 .menus-anteriores-grid button.menus-anteriores-fit-contain {
   grid-column: 1 / -1;
   width: 100%;
-  max-width: min(360px, 94vw);
+  max-width: var(--menu-poster-max, min(360px, 94vw));
   justify-self: center;
-  aspect-ratio: 9 / 16;
+  aspect-ratio: var(--menu-poster-ar, 9 / 16);
 }
 .menus-anteriores-grid button.menus-anteriores-fit-contain img {
   object-fit: contain;
@@ -448,8 +448,7 @@ a { color: inherit; }
 }
 @media (min-width: 560px) {
   .menus-anteriores-grid button.menus-anteriores-fit-contain {
-    grid-column: span 2;
-    max-width: 280px;
+    grid-column: 1 / -1;
   }
 }
 .menus-anteriores-empty {
