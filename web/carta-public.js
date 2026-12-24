@@ -109,8 +109,10 @@
   /** Fotos fijas en web/assets (se ven completas; también en carta vía API si se suben). */
   const STATIC_MENUS_ANTERIORES = [
     {
-      src: '/assets/menus-anteriores/navidad-2026-feliz-hq.jpg',
+      src: '/assets/menus-anteriores/navidad-2026-carta.jpg',
       fit: 'contain',
+      aspectRatio: '16 / 9',
+      posterMax: 'min(720px, 96vw)',
       alt: 'Feliz Navidad — Casa Torino',
     },
   ]
@@ -133,6 +135,8 @@
       entries.push({
         src: s,
         fit: meta.fit === 'contain' ? 'contain' : 'cover',
+        aspectRatio: String(meta.aspectRatio || '').trim(),
+        posterMax: String(meta.posterMax || '').trim(),
         alt: String(meta.alt || '').trim() || 'Foto de menú anterior',
       })
     }
@@ -151,7 +155,14 @@
         .map((row, i) => {
           const fitCls =
             row.fit === 'contain' ? ' menus-anteriores-fit-contain' : ''
-          return `<button type="button" class="menus-anteriores-item${fitCls}" style="--i:${i}" data-menu-photo="${escapeHtml(row.src)}" aria-label="Ver foto del menú">
+          const ar = row.aspectRatio || (row.fit === 'contain' ? '9 / 16' : '')
+          const posterMax =
+            row.posterMax || (ar === '16 / 9' ? 'min(720px, 96vw)' : 'min(360px, 94vw)')
+          const posterStyle =
+            row.fit === 'contain'
+              ? ` --menu-poster-ar:${ar};--menu-poster-max:${posterMax};`
+              : ''
+          return `<button type="button" class="menus-anteriores-item${fitCls}" style="--i:${i};${posterStyle}" data-menu-photo="${escapeHtml(row.src)}" aria-label="Ver foto del menú">
               <img src="${escapeHtml(row.src)}" alt="${escapeHtml(row.alt)}" loading="lazy" decoding="async" />
             </button>`
         })
@@ -164,7 +175,7 @@
       })
 
       if (
-        entries.some((e) => String(e.src).includes('navidad-2026')) &&
+        entries.some((e) => String(e.src).includes('navidad-2026-carta')) &&
         panel.hidden &&
         btn.getAttribute('aria-expanded') !== 'true'
       ) {
