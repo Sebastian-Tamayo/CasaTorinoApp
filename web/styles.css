@@ -433,6 +433,25 @@ a { color: inherit; }
   display: block;
   background: #fff;
 }
+/* Pósters verticales (felicitación, etc.): foto completa */
+.menus-anteriores-grid button.menus-anteriores-fit-contain {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: min(320px, 92vw);
+  justify-self: center;
+  aspect-ratio: 9 / 16;
+}
+.menus-anteriores-grid button.menus-anteriores-fit-contain img {
+  object-fit: contain;
+  object-position: center;
+  background: #fff8e8;
+}
+@media (min-width: 560px) {
+  .menus-anteriores-grid button.menus-anteriores-fit-contain {
+    grid-column: span 2;
+    max-width: 280px;
+  }
+}
 .menus-anteriores-empty {
   grid-column: 1 / -1;
   text-align: center;

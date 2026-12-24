@@ -106,10 +106,17 @@
     void setupMenusAnteriores(data)
   }
 
+  /** Fotos fijas en web/assets (se ven completas; también en carta vía API si se suben). */
+  const STATIC_MENUS_ANTERIORES = [
+    {
+      src: '/assets/menus-anteriores/navidad-2026-feliz.jpg',
+      fit: 'contain',
+      alt: 'Feliz Navidad — Casa Torino',
+    },
+  ]
+
   /**
-   * Galería «Menús anteriores»: SOLO fotos subidas a propósito desde el TPV
-   * (plato Menús anteriores / menusAnteriores). Nunca carteles del menú del día
-   * ni la carta pública.
+   * Galería «Menús anteriores»: fotos del TPV (menusAnteriores) + estáticas en assets.
    */
   async function setupMenusAnteriores(data) {
     const btn = document.getElementById('menusAnterioresBtn')
@@ -117,30 +124,37 @@
     const grid = document.getElementById('menusAnterioresGrid')
     if (!btn || !panel || !grid) return
 
-    const urls = []
-    const push = (u) => {
-      const src = String(u || '').trim()
-      if (!src || src.startsWith('data:')) return
-      if (urls.includes(src)) return
-      urls.push(src)
+    const entries = []
+    const seen = new Set()
+    const pushEntry = (src, meta = {}) => {
+      const s = String(src || '').trim()
+      if (!s || s.startsWith('data:') || seen.has(s)) return
+      seen.add(s)
+      entries.push({
+        src: s,
+        fit: meta.fit === 'contain' ? 'contain' : 'cover',
+        alt: String(meta.alt || '').trim() || 'Foto de menú anterior',
+      })
     }
 
+    STATIC_MENUS_ANTERIORES.forEach((row) => pushEntry(row.src, row))
     if (Array.isArray(data?.menusAnteriores)) {
-      data.menusAnteriores.forEach(push)
+      data.menusAnteriores.forEach((u) => pushEntry(u))
     }
 
-    if (!urls.length) {
+    if (!entries.length) {
       grid.innerHTML =
         '<p class="menus-anteriores-empty">Pronto verás aquí fotos de menús de días pasados.</p>'
     } else {
-      grid.innerHTML = urls
+      grid.innerHTML = entries
         .slice(0, 24)
-        .map(
-          (src, i) =>
-            `<button type="button" style="--i:${i}" data-menu-photo="${escapeHtml(src)}" aria-label="Ver foto del menú">
-              <img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async" />
-            </button>`,
-        )
+        .map((row, i) => {
+          const fitCls =
+            row.fit === 'contain' ? ' menus-anteriores-fit-contain' : ''
+          return `<button type="button" class="menus-anteriores-item${fitCls}" style="--i:${i}" data-menu-photo="${escapeHtml(row.src)}" aria-label="Ver foto del menú">
+              <img src="${escapeHtml(row.src)}" alt="${escapeHtml(row.alt)}" loading="lazy" decoding="async" />
+            </button>`
+        })
         .join('')
       grid.querySelectorAll('button[data-menu-photo]').forEach((el) => {
         el.addEventListener('click', () => {
