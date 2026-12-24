@@ -106,17 +106,23 @@
     void setupMenusAnteriores(data)
   }
 
-  /** Excepción temporal (quitar ~26-dic-2026): JPEG original 2720×1530 sin reescalar. */
-  const STATIC_MENUS_ANTERIORES = [
-    {
-      src: '/assets/menus-anteriores/navidad-2026-carta.jpg',
-      fit: 'contain',
-      aspectRatio: '16 / 9',
-      posterMax: 'min(1100px, 98vw)',
-      hq: true,
-      alt: 'Feliz Navidad — Casa Torino',
-    },
-  ]
+  /** Excepción temporal Navidad 2026 — retirada programada 25-dic-2026; oculta desde 26-dic 00:00 Madrid. */
+  function staticMenusAnterioresNavidad() {
+    try {
+      if (Date.now() >= new Date('2026-12-26T00:00:00+01:00').getTime()) return []
+    } catch {}
+    return [
+      {
+        src: '/assets/menus-anteriores/navidad-2026-carta.jpg',
+        fit: 'contain',
+        aspectRatio: '16 / 9',
+        posterMax: 'min(1100px, 98vw)',
+        hq: true,
+        alt: 'Feliz Navidad — Casa Torino',
+      },
+    ]
+  }
+  const STATIC_MENUS_ANTERIORES = staticMenusAnterioresNavidad()
 
   /**
    * Galería «Menús anteriores»: fotos del TPV (menusAnteriores) + estáticas en assets.
