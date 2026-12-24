@@ -162,6 +162,17 @@
           if (src) openPhotoOnly(src)
         })
       })
+
+      if (
+        entries.some((e) => String(e.src).includes('navidad-2026')) &&
+        panel.hidden &&
+        btn.getAttribute('aria-expanded') !== 'true'
+      ) {
+        panel.hidden = false
+        btn.setAttribute('aria-expanded', 'true')
+        const ctaOpen = btn.querySelector('em')
+        if (ctaOpen) ctaOpen.textContent = 'Ocultar'
+      }
     }
 
     if (btn.dataset.bound === '1') return
