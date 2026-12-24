@@ -106,13 +106,14 @@
     void setupMenusAnteriores(data)
   }
 
-  /** Fotos fijas en web/assets (se ven completas; también en carta vía API si se suben). */
+  /** Excepción temporal (quitar ~26-dic-2026): JPEG original 2720×1530 sin reescalar. */
   const STATIC_MENUS_ANTERIORES = [
     {
       src: '/assets/menus-anteriores/navidad-2026-carta.jpg',
       fit: 'contain',
       aspectRatio: '16 / 9',
-      posterMax: 'min(720px, 96vw)',
+      posterMax: 'min(1100px, 98vw)',
+      hq: true,
       alt: 'Feliz Navidad — Casa Torino',
     },
   ]
@@ -137,6 +138,7 @@
         fit: meta.fit === 'contain' ? 'contain' : 'cover',
         aspectRatio: String(meta.aspectRatio || '').trim(),
         posterMax: String(meta.posterMax || '').trim(),
+        hq: Boolean(meta.hq),
         alt: String(meta.alt || '').trim() || 'Foto de menú anterior',
       })
     }
@@ -162,15 +164,20 @@
             row.fit === 'contain'
               ? ` --menu-poster-ar:${ar};--menu-poster-max:${posterMax};`
               : ''
-          return `<button type="button" class="menus-anteriores-item${fitCls}" style="--i:${i};${posterStyle}" data-menu-photo="${escapeHtml(row.src)}" aria-label="Ver foto del menú">
-              <img src="${escapeHtml(row.src)}" alt="${escapeHtml(row.alt)}" loading="lazy" decoding="async" />
+          const loadAttrs = row.hq
+            ? ' loading="eager" fetchpriority="high" decoding="sync"'
+            : ' loading="lazy" decoding="async"'
+          const hqFlag = row.hq ? ' data-menu-hq="1"' : ''
+          return `<button type="button" class="menus-anteriores-item${fitCls}" style="--i:${i};${posterStyle}" data-menu-photo="${escapeHtml(row.src)}"${hqFlag} aria-label="Ver foto del menú">
+              <img src="${escapeHtml(row.src)}" alt="${escapeHtml(row.alt)}"${loadAttrs} />
             </button>`
         })
         .join('')
       grid.querySelectorAll('button[data-menu-photo]').forEach((el) => {
         el.addEventListener('click', () => {
           const src = el.getAttribute('data-menu-photo')
-          if (src) openPhotoOnly(src)
+          const hq = el.getAttribute('data-menu-hq') === '1'
+          if (src) openPhotoOnly(src, { hq })
         })
       })
 
@@ -202,12 +209,17 @@
     })
   }
 
-  function openPhotoOnly(src) {
+  function openPhotoOnly(src, opts = {}) {
     const url = String(src || '').trim()
     if (!url) return
     openDishModal(
       { id: 'menu-foto', name: '', price: 0, image_url: url, desc: '' },
-      { menuSheet: true, photoOnly: true, forceModal: true },
+      {
+        menuSheet: true,
+        photoOnly: true,
+        forceModal: true,
+        posterHq: Boolean(opts.hq),
+      },
     )
   }
 
@@ -386,11 +398,14 @@
     const price = document.getElementById('dishModalPrice')
     modal.classList.toggle('is-menu-sheet', isMenu)
     modal.classList.toggle('is-photo-only', photoOnly)
+    modal.classList.toggle('is-poster-hq', photoOnly && Boolean(opts.posterHq))
     if (img) {
       img.src = it.image_url
       img.alt = photoOnly ? 'Menú' : it.name || (isMenu ? 'Menú del día' : 'Plato')
+      img.removeAttribute('style')
       // Forzar layout tras cargar (TVs que miden mal el alto antes del decode)
       img.onload = () => {
+        if (opts.posterHq) return
         try {
           img.style.maxHeight = '100%'
         } catch {}
@@ -440,6 +455,7 @@
     modal.classList.remove('is-open')
     modal.classList.remove('is-menu-sheet')
     modal.classList.remove('is-photo-only')
+    modal.classList.remove('is-poster-hq')
     document.body.classList.remove('dish-modal-open')
     window.setTimeout(() => {
       modal.hidden = true

@@ -476,6 +476,17 @@ a { color: inherit; }
   max-height: min(82vh, 760px);
   object-fit: contain;
 }
+/* Postal temporal Navidad: píxeles nativos hasta 2720×1530 */
+#dishPhotoModal.is-photo-only.is-poster-hq .dish-modal-media {
+  min-height: 0;
+  max-width: min(96vw, 2720px);
+}
+#dishPhotoModal.is-photo-only.is-poster-hq .dish-modal-media img {
+  max-width: min(96vw, 2720px);
+  max-height: min(94vh, 1530px);
+  width: auto;
+  height: auto;
+}
 .menu-dia-gallery {
   display: grid;
   grid-template-columns: repeat(var(--menu-foto-cols, 1), minmax(0, 1fr));
