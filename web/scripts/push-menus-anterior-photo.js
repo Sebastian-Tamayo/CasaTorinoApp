@@ -1,7 +1,7 @@
 /**
  * Sube una foto a menu_images y la añade al inicio de carta.menusAnteriores (ops_kv).
  * Uso (desde web/ con .env de producción):
- *   node scripts/push-menus-anterior-photo.js assets/menus-anteriores/navidad-2026-feliz.jpg
+ *   node scripts/push-menus-anterior-photo.js assets/menus-anteriores/navidad-2026-feliz-hq.jpg
  */
 const fs = require('fs')
 const path = require('path')

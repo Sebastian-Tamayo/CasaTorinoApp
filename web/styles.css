@@ -437,7 +437,7 @@ a { color: inherit; }
 .menus-anteriores-grid button.menus-anteriores-fit-contain {
   grid-column: 1 / -1;
   width: 100%;
-  max-width: min(320px, 92vw);
+  max-width: min(360px, 94vw);
   justify-self: center;
   aspect-ratio: 9 / 16;
 }
