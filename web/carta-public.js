@@ -109,7 +109,7 @@
   /** Fotos fijas en web/assets (se ven completas; también en carta vía API si se suben). */
   const STATIC_MENUS_ANTERIORES = [
     {
-      src: '/assets/menus-anteriores/navidad-2026-feliz.jpg',
+      src: '/assets/menus-anteriores/navidad-2026-feliz-hq.jpg',
       fit: 'contain',
       alt: 'Feliz Navidad — Casa Torino',
     },
