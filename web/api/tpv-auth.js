@@ -337,13 +337,9 @@ module.exports = async function handler(req, res) {
             ? await createUser(body.name, body.adminPin, userPin)
             : await registerUser(body.name, userPin)
           const allowed = await allowTpvLogin(user)
-          if (allowed) {
+          if (isAdminCreate && allowed) {
             await issueSession(res, user)
-            auditLoginSafe(
-              isAdminCreate ? 'create_user' : 'register',
-              user,
-              isAdminCreate ? 'alta encargado' : 'alta propia',
-            )
+            auditLoginSafe('create_user', user, 'alta encargado')
             return json(res, 200, {
               ok: true,
               action,
@@ -351,13 +347,13 @@ module.exports = async function handler(req, res) {
               entered: true,
             })
           }
-          auditLoginSafe('register', user, 'sin entrar')
+          setSessionCookie(res, false)
+          auditLoginSafe('register', user, 'alta — paso login')
           return json(res, 200, {
             ok: true,
             action,
             user,
             entered: false,
-            message: bootstrapLoginDeniedMessage(),
           })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)

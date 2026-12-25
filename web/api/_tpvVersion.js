@@ -9,7 +9,7 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-25-tpv-auto-registro'
+const required = '2026-12-25-tpv-alta-dos-pasos'
 const message = 'Actualiza — usuarios TPV: quitar y crear de nuevo'
 
 function forceInfo() {
