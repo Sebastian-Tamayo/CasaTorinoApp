@@ -12,6 +12,7 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  registerUser,
   deleteUser,
   deleteUserByName,
   mergeSeedWithExisting,
@@ -99,14 +100,15 @@ async function main() {
   assert.ok(migrated.some((u) => u.id === 'u-juan-test'), 'migrate conserva custom')
   assert.ok(migrated.some((u) => u.id === 'u-tpv-fisico'), 'migrate conserva seed')
 
-  const neu = await createUser('Nueva', CREATE_USER_PIN, '5555')
-  assert.ok(neu && neu.name === 'Nueva')
-  assert.strictEqual(neu.pinSet, true, 'alta con PIN')
+  const neu = await registerUser('NuevaReg', '5555')
+  assert.ok(neu && neu.name === 'NuevaReg')
   assert.ok(await authenticateUserPin(neu.id, '5555'))
+  const neuAdmin = await createUser('Nueva', CREATE_USER_PIN, '5566')
+  assert.strictEqual(neuAdmin.pinSet, true, 'alta admin con PIN')
   await assert.rejects(
-    () => createUser('Otra', CREATE_USER_PIN),
+    () => registerUser('Otra', '12'),
     /4 dígitos/,
-    'createUser exige PIN',
+    'registerUser exige PIN',
   )
   assert.ok(isBootstrapUser(fisico) && isBootstrapUser(sebas) && !isBootstrapUser(ali))
   assert.ok((await getSessionEpoch()) > 0)

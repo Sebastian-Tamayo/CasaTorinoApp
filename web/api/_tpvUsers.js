@@ -438,25 +438,34 @@ function slugUserId(name) {
 }
 
 /**
- * Alta por encargado: nombre + PIN de 4 dígitos. Luego entra como el resto (login).
- * Si el nombre ya existe sin PIN (semilla o alta a medias), asigna el PIN.
+ * Alta / primer acceso unificado: nombre + PIN (sin admin).
+ * Si el nombre ya existe sin PIN (semilla), asigna el PIN.
  */
+async function registerUser(name, userPin) {
+  return upsertUserWithPin(name, userPin)
+}
+
+/** Misma lógica; encargado/script con PIN admin. */
 async function createUser(name, adminPin, userPin) {
   if (!(await adminPinOk(adminPin))) {
     throw new Error(ADMIN_PIN_REJECT_MSG)
   }
+  return upsertUserWithPin(name, userPin)
+}
+
+async function upsertUserWithPin(name, userPin) {
   const n = String(name || '').trim().slice(0, 40)
   if (!n) throw new Error('Escribe un nombre')
   const p = String(userPin || '').trim()
   if (!/^\d{4}$/.test(p)) {
-    throw new Error('El PIN del usuario debe ser 4 dígitos')
+    throw new Error('El PIN debe ser 4 dígitos')
   }
   const store = await loadUsersStore()
   const taken = findByPin(store, p)
   const dup = findByName(store, n)
   if (dup) {
     if (dup.pinSet) {
-      const err = new Error('Ya existe ese usuario')
+      const err = new Error('Ya tienes usuario — entra con tu nombre y PIN arriba')
       err.code = 'USER_EXISTS'
       err.existing = publicUser(dup)
       throw err
@@ -590,7 +599,7 @@ async function allowTpvLogin(user) {
 }
 
 function bootstrapLoginDeniedMessage() {
-  return 'Pide al encargado que te dé de alta con PIN en «Nuevo usuario»'
+  return 'Crea tu usuario abajo (nombre + PIN) y vuelve a entrar'
 }
 
 function isBootstrapUser(user) {
@@ -614,6 +623,7 @@ module.exports = {
   setUserPin,
   clearUserPin,
   createUser,
+  registerUser,
   deleteUser,
   deleteUserByName,
   findByName,

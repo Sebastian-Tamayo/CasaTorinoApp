@@ -36,6 +36,7 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  registerUser,
   deleteUser,
   deleteUserByName,
   authenticatePin,
@@ -320,18 +321,44 @@ module.exports = async function handler(req, res) {
         }
       }
 
-      if (action === 'createUser') {
+      if (action === 'registerUser' || action === 'createUser') {
         if (pinRateLimited(req, res)) return
         try {
           const userPin = String(
-            body.userPin || body.newUserPin || body.pinUser || '',
+            body.userPin || body.newUserPin || body.pinUser || body.pin || '',
           ).trim()
           const pin2 = String(body.userPinConfirm || body.pinConfirm || userPin).trim()
           if (userPin !== pin2) {
             return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
           }
-          const user = await createUser(body.name, body.adminPin, userPin)
-          return json(res, 200, { ok: true, action: 'createUser', user })
+          const isAdminCreate =
+            action === 'createUser' && String(body.adminPin || '').trim()
+          const user = isAdminCreate
+            ? await createUser(body.name, body.adminPin, userPin)
+            : await registerUser(body.name, userPin)
+          const allowed = await allowTpvLogin(user)
+          if (allowed) {
+            await issueSession(res, user)
+            auditLoginSafe(
+              isAdminCreate ? 'create_user' : 'register',
+              user,
+              isAdminCreate ? 'alta encargado' : 'alta propia',
+            )
+            return json(res, 200, {
+              ok: true,
+              action,
+              user,
+              entered: true,
+            })
+          }
+          auditLoginSafe('register', user, 'sin entrar')
+          return json(res, 200, {
+            ok: true,
+            action,
+            user,
+            entered: false,
+            message: bootstrapLoginDeniedMessage(),
+          })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
           const status =
