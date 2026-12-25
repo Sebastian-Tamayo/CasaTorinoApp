@@ -438,23 +438,38 @@ function slugUserId(name) {
 }
 
 /**
- * Alta de nombre sin PIN. El nuevo debe hacer «Primer acceso» y crear su PIN.
- * (userPin ignorado si llega — no se asigna PIN en el alta.)
+ * Alta por encargado: nombre + PIN de 4 dígitos. Luego entra como el resto (login).
+ * Si el nombre ya existe sin PIN (semilla o alta a medias), asigna el PIN.
  */
-async function createUser(name, adminPin, _userPin) {
+async function createUser(name, adminPin, userPin) {
   if (!(await adminPinOk(adminPin))) {
     throw new Error(ADMIN_PIN_REJECT_MSG)
   }
   const n = String(name || '').trim().slice(0, 40)
   if (!n) throw new Error('Escribe un nombre')
+  const p = String(userPin || '').trim()
+  if (!/^\d{4}$/.test(p)) {
+    throw new Error('El PIN del usuario debe ser 4 dígitos')
+  }
   const store = await loadUsersStore()
+  const taken = findByPin(store, p)
   const dup = findByName(store, n)
   if (dup) {
-    const err = new Error('Ya existe ese usuario')
-    err.code = 'USER_EXISTS'
-    err.existing = publicUser(dup)
-    throw err
+    if (dup.pinSet) {
+      const err = new Error('Ya existe ese usuario')
+      err.code = 'USER_EXISTS'
+      err.existing = publicUser(dup)
+      throw err
+    }
+    if (taken && taken.id !== dup.id) {
+      throw new Error('Ese PIN ya está en uso')
+    }
+    dup.pinHash = hashPin(p)
+    dup.pinSet = true
+    await saveUsersStore(store)
+    return publicUser(dup)
   }
+  if (taken) throw new Error('Ese PIN ya está en uso')
   let id = slugUserId(n)
   if (!id || store.users.some((u) => u.id === id)) {
     id = id + '-' + Date.now().toString(36).slice(-4)
@@ -463,8 +478,8 @@ async function createUser(name, adminPin, _userPin) {
     id,
     name: n,
     role: 'staff',
-    pinHash: '',
-    pinSet: false,
+    pinHash: hashPin(p),
+    pinSet: true,
   }
   store.users.push(u)
   await saveUsersStore(store)
@@ -575,7 +590,7 @@ async function allowTpvLogin(user) {
 }
 
 function bootstrapLoginDeniedMessage() {
-  return 'Completa «Primer acceso» con un PIN de 4 dígitos para entrar'
+  return 'Pide al encargado que te dé de alta con PIN en «Nuevo usuario»'
 }
 
 function isBootstrapUser(user) {

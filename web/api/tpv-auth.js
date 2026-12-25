@@ -6,7 +6,7 @@
  * POST /api/tpv-auth  { "action": "gateUsers" } → id/name/pinSet (login: elegir usuario)
  * POST /api/tpv-auth  { "action": "setPin", userId, pin } → primer acceso
  * POST /api/tpv-auth  { "action": "clearPin", adminPin, userId } → quita PIN (vuelve a Primer acceso)
- * POST /api/tpv-auth  { "action": "createUser", adminPin, name } → alta sin PIN (luego Primer acceso)
+ * POST /api/tpv-auth  { "action": "createUser", adminPin, name, userPin } → alta con PIN (encargado)
  * POST /api/tpv-auth  { "action": "deleteUser", adminPin, userId? | name? } → borrar staff
  * POST /api/tpv-auth  { "action": "listUsers" } → nombres (sesión OK)
  * POST /api/tpv-auth  { "action": "switchUser", userId, pin } → cambio de usuario
@@ -323,11 +323,14 @@ module.exports = async function handler(req, res) {
       if (action === 'createUser') {
         if (pinRateLimited(req, res)) return
         try {
-          const user = await createUser(
-            body.name,
-            body.adminPin,
-            body.userPin || body.newUserPin,
-          )
+          const userPin = String(
+            body.userPin || body.newUserPin || body.pinUser || '',
+          ).trim()
+          const pin2 = String(body.userPinConfirm || body.pinConfirm || userPin).trim()
+          if (userPin !== pin2) {
+            return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
+          }
+          const user = await createUser(body.name, body.adminPin, userPin)
           return json(res, 200, { ok: true, action: 'createUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)

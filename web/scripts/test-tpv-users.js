@@ -99,14 +99,15 @@ async function main() {
   assert.ok(migrated.some((u) => u.id === 'u-juan-test'), 'migrate conserva custom')
   assert.ok(migrated.some((u) => u.id === 'u-tpv-fisico'), 'migrate conserva seed')
 
-  const neu = await createUser('Nueva', CREATE_USER_PIN)
+  const neu = await createUser('Nueva', CREATE_USER_PIN, '5555')
   assert.ok(neu && neu.name === 'Nueva')
-  assert.strictEqual(neu.pinSet, false, 'nuevo sin PIN')
-  assert.ok(
-    pendingUsers(await loadUsersStore()).some((u) => u.name === 'Nueva'),
-    'nuevo en primer acceso',
+  assert.strictEqual(neu.pinSet, true, 'alta con PIN')
+  assert.ok(await authenticateUserPin(neu.id, '5555'))
+  await assert.rejects(
+    () => createUser('Otra', CREATE_USER_PIN),
+    /4 dígitos/,
+    'createUser exige PIN',
   )
-  assert.strictEqual(await authenticateUserPin(neu.id, '5555'), null)
   assert.ok(isBootstrapUser(fisico) && isBootstrapUser(sebas) && !isBootstrapUser(ali))
   assert.ok((await getSessionEpoch()) > 0)
 
@@ -124,7 +125,7 @@ async function main() {
     'clearPin exige admin',
   )
 
-  const juan = await createUser('JuanTest', CREATE_USER_PIN)
+  const juan = await createUser('JuanTest', CREATE_USER_PIN, '7777')
   const del = await deleteUser(juan.id, CREATE_USER_PIN)
   assert.strictEqual(del.name, 'JuanTest')
   assert.ok(
@@ -135,6 +136,10 @@ async function main() {
     () => deleteUser('u-sebas', CREATE_USER_PIN),
     /No se puede borrar/,
   )
+
+  const aliNamed = await createUser('Ali', CREATE_USER_PIN, '1111')
+  assert.ok(aliNamed.pinSet && aliNamed.id === ali.id, 'asigna PIN a semilla sin PIN')
+  assert.ok(await authenticateUserPin(ali.id, '1111'))
 
   console.log('OK test-tpv-users')
 }
