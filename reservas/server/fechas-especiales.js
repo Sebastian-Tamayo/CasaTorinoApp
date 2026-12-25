@@ -1,12 +1,15 @@
 /** Reglas fechas especiales (web + API reservas/encargos). Zona: Europe/Madrid. */
 
-/** Sin reserva de mesa por web (encargos pueden seguir en fechas-especiales / navidad-rules). */
+/** Sin reserva de mesa por web. */
 export const RESERVA_MESA_CERRADA = [
   '2026-12-24',
   '2026-12-25',
   '2026-12-31',
   '2027-01-01',
 ]
+
+/** Sin encargos web con recogida ese día. */
+export const ENCARGO_WEB_CERRADA = ['2026-12-25']
 
 /** Recogida / servicio 31-dic-2026 */
 export const FECHA_NOCHEVIEJA = '2026-12-31'
@@ -29,6 +32,11 @@ export function isReservaMesaCerrada(fecha) {
   return RESERVA_MESA_CERRADA.includes(day)
 }
 
+export function isEncargoWebCerrado(fecha) {
+  const day = String(fecha || '').slice(0, 10)
+  return ENCARGO_WEB_CERRADA.includes(day)
+}
+
 const RESERVA_CERRADA_LABEL = {
   '2026-12-24': 'el 24 de diciembre',
   '2026-12-25': 'el 25 de diciembre',
@@ -40,7 +48,18 @@ export function mensajeReservaMesaCerrada(fecha) {
   const day = String(fecha || '').slice(0, 10)
   if (!isReservaMesaCerrada(day)) return ''
   const label = RESERVA_CERRADA_LABEL[day] || 'ese día'
-  return `No aceptamos reservas de mesa para ${label}. Puedes encargar comida para llevar en la web.`
+  const encargo =
+    isEncargoWebCerrado(day) ?
+      ' Tampoco aceptamos encargos para recoger ese día.'
+    : ' Puedes encargar comida para llevar en la web.'
+  return `No aceptamos reservas de mesa para ${label}.${encargo}`
+}
+
+export function mensajeEncargoWebCerrado(fecha) {
+  const day = String(fecha || '').slice(0, 10)
+  if (!isEncargoWebCerrado(day)) return ''
+  const label = RESERVA_CERRADA_LABEL[day] || 'ese día'
+  return `No aceptamos encargos por web con recogida ${label}. Llámanos o escríbenos por WhatsApp si necesitas ayuda.`
 }
 
 export function isNochevieja(fecha) {
@@ -70,6 +89,13 @@ export function isEncargo31PedidoAbierto(now = new Date()) {
 }
 
 export function encargoWebPermitido(fecha, now = new Date()) {
+  if (isEncargoWebCerrado(fecha)) {
+    return {
+      ok: false,
+      error: mensajeEncargoWebCerrado(fecha),
+      encargoDiaCerrado: true,
+    }
+  }
   if (!isNochevieja(fecha)) return { ok: true }
   if (!isEncargo31PedidoAbierto(now)) {
     return {

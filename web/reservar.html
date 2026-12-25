@@ -89,7 +89,7 @@
     <p class="alt-link">¿Comida para llevar? <a href="encargar.html">Encargar comida</a></p>
   </main>
 
-  <script src="navidad-2026-rules.js?v=2026-12-25-reserva-cerrada"></script>
+  <script src="navidad-2026-rules.js?v=2026-12-25-encargo-cerrado"></script>
   <script>
     (() => {
       const NAV = window.CasaTorinoNavidad2026
@@ -179,12 +179,15 @@
         const hint = document.getElementById('capHint')
         if (NAV?.isReservaCerrada?.(fecha.value)) {
           fechaAviso.hidden = false
-          const txt =
-            (typeof NAV.mensajeReservaCerrada === 'function'
+          const base =
+            typeof NAV.mensajeReservaCerrada === 'function'
               ? NAV.mensajeReservaCerrada(fecha.value)
-              : NAV.MSGS.reservaCerradaBase) +
-            ` ${NAV.MSGS.reservaEncargoAlternativa} `
-          fechaAviso.innerHTML = `${txt}<a href="encargar.html">Encargar comida</a>.`
+              : NAV.MSGS.reservaCerradaBase
+          const encargo =
+            NAV?.isEncargoCerrada?.(fecha.value) ?
+              ''
+            : ` ${NAV.MSGS.reservaEncargoAlternativa} <a href="encargar.html">Encargar comida</a>.`
+          fechaAviso.innerHTML = `${base}${encargo}`
           submitBtn.disabled = true
           hint.textContent = CAP_FALLBACK
           return true

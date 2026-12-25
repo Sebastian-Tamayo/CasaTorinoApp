@@ -87,7 +87,7 @@
     <p class="alt-link">¿Vienes a comer en mesa? <a href="reservar.html">Reservar mesa</a></p>
   </main>
 
-  <script src="navidad-2026-rules.js?v=2026-12-23-encargo-20h"></script>
+  <script src="navidad-2026-rules.js?v=2026-12-25-encargo-cerrado"></script>
   <script>
     (() => {
       const NAV = window.CasaTorinoNavidad2026
@@ -126,8 +126,13 @@
       function syncFechaNavidad() {
         const parts = []
         let block = false
-        if (NAV?.isReservaCerrada?.(fecha.value)) {
-          parts.push(NAV.MSGS.encargoReservasCerradas, NAV.MSGS.encargoSinLechona)
+        if (NAV?.isEncargoCerrada?.(fecha.value)) {
+          parts.push(NAV.MSGS.encargoDiaCerrado)
+          block = true
+        } else if (String(fecha.value || '').slice(0, 10) === '2026-12-24') {
+          parts.push(NAV.MSGS.encargoSinLechona)
+        } else if (NAV?.isReservaCerrada?.(fecha.value)) {
+          parts.push(NAV.MSGS.encargoReservasCerradas)
         }
         if (NAV?.isNochevieja?.(fecha.value)) {
           parts.push(NAV.MSGS.encargo31Pedido)
@@ -210,6 +215,11 @@
         }
         if (!payload.notas) {
           showError('Indica qué encargas (comida / detalle).')
+          return
+        }
+        if (NAV?.isEncargoCerrada?.(payload.fecha)) {
+          showError(NAV.MSGS.encargoDiaCerrado)
+          syncFechaNavidad()
           return
         }
         if (NAV?.isNochevieja?.(payload.fecha) && !NAV.isEncargo31PedidoAbierto()) {
