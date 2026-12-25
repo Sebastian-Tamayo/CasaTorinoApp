@@ -106,26 +106,8 @@
     void setupMenusAnteriores(data)
   }
 
-  /** Excepción temporal Navidad 2026 — retirada programada 25-dic-2026; oculta desde 26-dic 00:00 Madrid. */
-  function staticMenusAnterioresNavidad() {
-    try {
-      if (Date.now() >= new Date('2026-12-26T00:00:00+01:00').getTime()) return []
-    } catch {}
-    return [
-      {
-        src: '/assets/menus-anteriores/navidad-2026-carta.jpg',
-        fit: 'contain',
-        aspectRatio: '16 / 9',
-        posterMax: 'min(1100px, 98vw)',
-        hq: true,
-        alt: 'Feliz Navidad — Casa Torino',
-      },
-    ]
-  }
-  const STATIC_MENUS_ANTERIORES = staticMenusAnterioresNavidad()
-
   /**
-   * Galería «Menús anteriores»: fotos del TPV (menusAnteriores) + estáticas en assets.
+   * Galería «Menús anteriores»: solo fotos subidas desde el TPV (menusAnteriores).
    */
   async function setupMenusAnteriores(data) {
     const btn = document.getElementById('menusAnterioresBtn')
@@ -149,7 +131,6 @@
       })
     }
 
-    STATIC_MENUS_ANTERIORES.forEach((row) => pushEntry(row.src, row))
     if (Array.isArray(data?.menusAnteriores)) {
       data.menusAnteriores.forEach((u) => pushEntry(u))
     }
@@ -186,17 +167,6 @@
           if (src) openPhotoOnly(src, { hq })
         })
       })
-
-      if (
-        entries.some((e) => String(e.src).includes('navidad-2026-carta')) &&
-        panel.hidden &&
-        btn.getAttribute('aria-expanded') !== 'true'
-      ) {
-        panel.hidden = false
-        btn.setAttribute('aria-expanded', 'true')
-        const ctaOpen = btn.querySelector('em')
-        if (ctaOpen) ctaOpen.textContent = 'Ocultar'
-      }
     }
 
     if (btn.dataset.bound === '1') return
