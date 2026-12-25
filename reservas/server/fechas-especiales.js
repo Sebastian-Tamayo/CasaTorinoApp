@@ -1,6 +1,12 @@
 /** Reglas fechas especiales (web + API reservas/encargos). Zona: Europe/Madrid. */
 
-export const RESERVA_MESA_CERRADA = ['2026-12-24']
+/** Sin reserva de mesa por web (encargos pueden seguir en fechas-especiales / navidad-rules). */
+export const RESERVA_MESA_CERRADA = [
+  '2026-12-24',
+  '2026-12-25',
+  '2026-12-31',
+  '2027-01-01',
+]
 
 /** Recogida / servicio 31-dic-2026 */
 export const FECHA_NOCHEVIEJA = '2026-12-31'
@@ -23,9 +29,18 @@ export function isReservaMesaCerrada(fecha) {
   return RESERVA_MESA_CERRADA.includes(day)
 }
 
+const RESERVA_CERRADA_LABEL = {
+  '2026-12-24': 'el 24 de diciembre',
+  '2026-12-25': 'el 25 de diciembre',
+  '2026-12-31': 'el 31 de diciembre',
+  '2027-01-01': 'el 1 de enero',
+}
+
 export function mensajeReservaMesaCerrada(fecha) {
-  if (!isReservaMesaCerrada(fecha)) return ''
-  return 'Ya no quedan más reservas para el día 24. Puedes encargar comida para llevar en la web.'
+  const day = String(fecha || '').slice(0, 10)
+  if (!isReservaMesaCerrada(day)) return ''
+  const label = RESERVA_CERRADA_LABEL[day] || 'ese día'
+  return `No aceptamos reservas de mesa para ${label}. Puedes encargar comida para llevar en la web.`
 }
 
 export function isNochevieja(fecha) {

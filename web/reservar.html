@@ -89,7 +89,7 @@
     <p class="alt-link">¿Comida para llevar? <a href="encargar.html">Encargar comida</a></p>
   </main>
 
-  <script src="navidad-2026-rules.js?v=2026-12-23-encargo-20h"></script>
+  <script src="navidad-2026-rules.js?v=2026-12-25-reserva-cerrada"></script>
   <script>
     (() => {
       const NAV = window.CasaTorinoNavidad2026
@@ -179,22 +179,15 @@
         const hint = document.getElementById('capHint')
         if (NAV?.isReservaCerrada?.(fecha.value)) {
           fechaAviso.hidden = false
-          fechaAviso.innerHTML =
-            `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} ` +
-            '<a href="encargar.html">Encargar comida</a>.'
+          const txt =
+            (typeof NAV.mensajeReservaCerrada === 'function'
+              ? NAV.mensajeReservaCerrada(fecha.value)
+              : NAV.MSGS.reservaCerradaBase) +
+            ` ${NAV.MSGS.reservaEncargoAlternativa} `
+          fechaAviso.innerHTML = `${txt}<a href="encargar.html">Encargar comida</a>.`
           submitBtn.disabled = true
           hint.textContent = CAP_FALLBACK
           return true
-        }
-        if (NAV?.isNochevieja?.(fecha.value)) {
-          fechaAviso.hidden = false
-          fechaAviso.textContent = NAV.MSGS.reservaNochevieja
-          submitBtn.disabled = false
-          hint.textContent = capHintForFecha(fecha.value)
-          if (!isServicioHora(horaInput.value, fecha.value)) {
-            horaInput.value = '14:00'
-          }
-          return false
         }
         fechaAviso.hidden = true
         fechaAviso.textContent = ''
@@ -281,8 +274,12 @@
           creadoPor: 'web',
         }
         if (NAV?.isReservaCerrada?.(payload.fecha)) {
+          const cerrMsg =
+            typeof NAV.mensajeReservaCerrada === 'function'
+              ? NAV.mensajeReservaCerrada(payload.fecha)
+              : NAV.MSGS.reservaCerradaBase
           showError(
-            `${NAV.MSGS.reservaCerrada} ${NAV.MSGS.reservaEncargoAlternativa} Puedes ir a encargar.html.`,
+            `${cerrMsg} ${NAV.MSGS.reservaEncargoAlternativa} Puedes ir a encargar.html.`,
           )
           syncFechaNavidad()
           return
