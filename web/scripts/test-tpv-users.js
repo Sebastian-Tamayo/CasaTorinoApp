@@ -120,7 +120,7 @@ async function main() {
   )
   await assert.rejects(
     () => clearUserPin(ali.id, '0000'),
-    /PIN incorrecto/,
+    /encargado incorrecto/,
     'clearPin exige admin',
   )
 

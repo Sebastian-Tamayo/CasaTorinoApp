@@ -45,6 +45,7 @@ const {
   getSessionEpoch,
   getJornadaReloginDay,
   adminPinOk,
+  isAdminPinError,
   publicUser,
 } = require('./_tpvUsers')
 const { appendLogin, getAudit } = require('./_tpvAudit')
@@ -314,7 +315,7 @@ module.exports = async function handler(req, res) {
           return json(res, 200, { ok: true, action: 'clearPin', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
-          const status = /^PIN incorrecto$/i.test(msg) ? 401 : 400
+          const status = isAdminPinError(msg) ? 401 : 400
           return json(res, status, { ok: false, error: msg })
         }
       }
@@ -333,7 +334,7 @@ module.exports = async function handler(req, res) {
           const status =
             err && err.code === 'USER_EXISTS'
               ? 409
-              : /^PIN incorrecto$/i.test(msg)
+              : isAdminPinError(msg)
                 ? 401
                 : 400
           return json(res, status, {
@@ -354,7 +355,7 @@ module.exports = async function handler(req, res) {
           return json(res, 200, { ok: true, action: 'deleteUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
-          const status = /^PIN incorrecto$/i.test(msg) ? 401 : 400
+          const status = isAdminPinError(msg) ? 401 : 400
           return json(res, status, { ok: false, error: msg })
         }
       }

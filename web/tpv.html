@@ -3951,7 +3951,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-25-tpv-users-delete'
+      const TPV_CLIENT_VERSION = '2026-12-25-tpv-admin-pin'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -4321,7 +4321,7 @@
         if ($('tpvSwitchSub')) {
           $('tpvSwitchSub').textContent =
             mode === 'createConfirm'
-              ? 'Introduce el PIN para confirmar'
+              ? 'PIN de encargado (Total día / Lore·Sebas·caja). No el del nuevo usuario ni 0912.'
               : `Introduce el PIN de ${user?.name || 'este usuario'}`
         }
         if ($('tpvSwitchErr')) $('tpvSwitchErr').textContent = ''
@@ -4735,9 +4735,7 @@
               showGateCreateExists(data.existing)
             }
             if ($('gateErr')) {
-              $('gateErr').textContent = /administrador/i.test(String(data.error || ''))
-                ? 'PIN incorrecto'
-                : data.error || 'No se pudo crear'
+              $('gateErr').textContent = data.error || 'No se pudo crear'
             }
             return
           }

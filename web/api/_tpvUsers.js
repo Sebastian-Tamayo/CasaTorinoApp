@@ -18,14 +18,48 @@ const JORNADA_KEY = 'jornada'
  * (invalida cookies; NO toca mesas/jornada/cocina).
  */
 const USERS_STORE_VERSION = 8
+/** Misma normalización que Total día (carta verifyEditPin): espacios, comillas, solo dígitos. */
+function normalizeAdminPin(p) {
+  let s = String(p ?? '')
+  if (typeof s.normalize === 'function') s = s.normalize('NFKC')
+  s = s
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/\r|\n/g, '')
+    .trim()
+  return s.replace(/\s+/g, '').replace(/[^\d]/g, '').trim()
+}
+
+function readEnvAdminPin(name) {
+  return normalizeAdminPin(process.env[name] || '')
+}
+
 /**
  * PIN admin para «Nuevo usuario» / monitor / Total día (confirmación).
  * Preferir CREATE_USER_PIN o CARTA_EDIT_PIN en Vercel; fallback 2908 para no tumbar prod.
  */
 const CREATE_USER_PIN =
-  String(
-    process.env.CREATE_USER_PIN || process.env.CARTA_EDIT_PIN || '2908',
-  ).trim() || '2908'
+  readEnvAdminPin('CREATE_USER_PIN') ||
+  readEnvAdminPin('CARTA_EDIT_PIN') ||
+  '2908'
+
+/** Si en Vercel los dos env difieren, ambos deben valer (como verifyEditPin en carta). */
+const ADMIN_PINS_ACCEPTED = new Set(
+  [
+    CREATE_USER_PIN,
+    readEnvAdminPin('CREATE_USER_PIN'),
+    readEnvAdminPin('CARTA_EDIT_PIN'),
+    '2908',
+  ].filter(Boolean),
+)
+
+const ADMIN_PIN_REJECT_MSG =
+  'PIN de encargado incorrecto. Usa el de Total día / editar carta (Lore, Sebas o caja física). No el PIN del nuevo usuario ni el 0912 del interno.'
+
+function isAdminPinError(msg) {
+  const m = String(msg || '')
+  return /^PIN incorrecto$/i.test(m) || /^PIN de encargado incorrecto/i.test(m)
+}
 /**
  * PIN compartido del hub (Gestión interna / cocina) — independiente del primer acceso TPV.
  * Preferir INTERNO_PIN o HUB_ACCESS_PIN en Vercel; fallback 0912.
@@ -338,11 +372,11 @@ function gateUsers(store) {
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
 }
 
-/** Admin = CREATE_USER_PIN o PIN real de un bootstrap (tras primer acceso). */
+/** Admin = mismos PIN que Total día / editar carta o PIN real bootstrap (tras primer acceso). */
 async function adminPinOk(pin) {
-  const p = String(pin || '').trim()
+  const p = normalizeAdminPin(pin)
   if (!p) return false
-  if (p === CREATE_USER_PIN) return true
+  if (ADMIN_PINS_ACCEPTED.has(p)) return true
   const store = await loadUsersStore()
   const h = hashPin(p)
   if (!h) return false
@@ -377,7 +411,7 @@ async function setUserPin(userId, pin) {
  */
 async function clearUserPin(userId, adminPin) {
   if (!(await adminPinOk(adminPin))) {
-    throw new Error('PIN incorrecto')
+    throw new Error(ADMIN_PIN_REJECT_MSG)
   }
   const id = String(userId || '').trim()
   if (!id) throw new Error('Usuario no encontrado')
@@ -409,7 +443,7 @@ function slugUserId(name) {
  */
 async function createUser(name, adminPin, _userPin) {
   if (!(await adminPinOk(adminPin))) {
-    throw new Error('PIN incorrecto')
+    throw new Error(ADMIN_PIN_REJECT_MSG)
   }
   const n = String(name || '').trim().slice(0, 40)
   if (!n) throw new Error('Escribe un nombre')
@@ -443,7 +477,7 @@ async function createUser(name, adminPin, _userPin) {
  */
 async function deleteUser(userId, adminPin) {
   if (!(await adminPinOk(adminPin))) {
-    throw new Error('PIN incorrecto')
+    throw new Error(ADMIN_PIN_REJECT_MSG)
   }
   const id = String(userId || '').trim()
   if (!id) throw new Error('Usuario no encontrado')
@@ -575,6 +609,9 @@ module.exports = {
   isBootstrapUser,
   isJornadaOpen,
   adminPinOk,
+  isAdminPinError,
+  ADMIN_PIN_REJECT_MSG,
+  normalizeAdminPin,
   findById,
   mergeSeedWithExisting,
   syncFloorWaiters,

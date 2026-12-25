@@ -660,7 +660,7 @@ try {
   assert.ok(tpv.includes('Primer acceso'))
   assert.ok(tpv.includes('Sin PIN: la persona hará'))
   assert.ok(!tpv.includes('PIN del nuevo usuario'))
-  assert.ok(tpv.includes('Introduce el PIN para confirmar'))
+  assert.ok(tpv.includes('PIN de encargado'))
   assert.ok(tpv.includes('requestCreateConfirmPin'))
   assert.ok(!tpv.includes("prompt('Introduce el PIN para confirmar')"))
   assert.ok(!tpv.includes('PIN de administrador'))
