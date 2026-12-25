@@ -1,17 +1,21 @@
 /**
  * Reglas web públicas (Madrid) — fiestas 2026.
- * - 24-dic: sin reservas mesa; encargos con aviso sin lechona.
- * - 31-dic: reservas solo 13:00–17:00; encargos para el 31 solo hasta el 26-dic inclusive.
+ * - 24, 25, 31-dic y 1-ene: sin reservas mesa web.
+ * - 31-dic: encargos (recogida) según plazo; no reserva mesa.
  */
 ;(function () {
-  /** @type {string} YYYY-MM-DD */
-  const FECHA_CERRADA = '2026-12-24'
+  /** @type {string[]} YYYY-MM-DD */
+  const RESERVA_CERRADA = [
+    '2026-12-24',
+    '2026-12-25',
+    '2026-12-31',
+    '2027-01-01',
+  ]
   const FECHA_NOCHEVIEJA = '2026-12-31'
   const ENCARGO_31_PEDIDO_HASTA = '2026-12-26'
 
   const MSGS = {
-    reservaCerrada:
-      'Ya no quedan más reservas para el día 24. No podemos aceptar más reservas de mesa ese día.',
+    reservaCerradaBase: 'No aceptamos reservas de mesa ese día.',
     reservaEncargoAlternativa:
       'No tenemos reservas, pero sí puedes encargar tu comida.',
     encargoSinLechona:
@@ -40,8 +44,21 @@
     return hh * 60 + mm
   }
 
+  const RESERVA_CERRADA_LABEL = {
+    '2026-12-24': 'el 24 de diciembre',
+    '2026-12-25': 'el 25 de diciembre',
+    '2026-12-31': 'el 31 de diciembre',
+    '2027-01-01': 'el 1 de enero',
+  }
+
   function isReservaCerrada(fecha) {
-    return String(fecha || '').slice(0, 10) === FECHA_CERRADA
+    return RESERVA_CERRADA.includes(String(fecha || '').slice(0, 10))
+  }
+
+  function mensajeReservaCerrada(fecha) {
+    const day = String(fecha || '').slice(0, 10)
+    const label = RESERVA_CERRADA_LABEL[day] || 'ese día'
+    return `No aceptamos reservas de mesa para ${label}.`
   }
 
   function isNochevieja(fecha) {
@@ -63,11 +80,12 @@
   }
 
   window.CasaTorinoNavidad2026 = {
-    FECHA_CERRADA,
+    RESERVA_CERRADA,
     FECHA_NOCHEVIEJA,
     ENCARGO_31_PEDIDO_HASTA,
     MSGS,
     isReservaCerrada,
+    mensajeReservaCerrada,
     isNochevieja,
     isEncargo31PedidoAbierto,
     isHoraReservaNocheviejaOk,
