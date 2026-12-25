@@ -431,6 +431,8 @@ try {
   assert.ok(fechasEsp.includes('2026-12-25'))
   assert.ok(fechasEsp.includes('2026-12-31'))
   assert.ok(fechasEsp.includes('2027-01-01'))
+  assert.ok(fechasEsp.includes('ENCARGO_WEB_CERRADA'))
+  assert.ok(fechasEsp.includes('2026-12-25'))
   assert.ok(fechasEsp.includes('2026-12-26'))
   assert.ok(fechasEsp.includes('isHoraReservaWebOk'))
   assert.ok(fechasEsp.includes('encargoWebPermitido'))

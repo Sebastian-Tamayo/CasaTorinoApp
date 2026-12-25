@@ -11,6 +11,7 @@
     '2026-12-31',
     '2027-01-01',
   ]
+  const ENCARGO_CERRADA = ['2026-12-25']
   const FECHA_NOCHEVIEJA = '2026-12-31'
   const ENCARGO_31_PEDIDO_HASTA = '2026-12-26'
 
@@ -28,6 +29,8 @@
       'Encargar para recoger el 31: solo hasta el sábado 26 de diciembre (inclusive). Recogida el 31 hasta las 20:00.',
     encargo31Cerrado:
       'Ya no aceptamos encargos por web con recogida el 31 de diciembre. El plazo terminó el sábado 26.',
+    encargoDiaCerrado:
+      'No aceptamos encargos por web con recogida ese día. Llámanos o WhatsApp si necesitas ayuda.',
   }
 
   function madridDay(d) {
@@ -55,10 +58,17 @@
     return RESERVA_CERRADA.includes(String(fecha || '').slice(0, 10))
   }
 
+  function isEncargoCerrada(fecha) {
+    return ENCARGO_CERRADA.includes(String(fecha || '').slice(0, 10))
+  }
+
   function mensajeReservaCerrada(fecha) {
     const day = String(fecha || '').slice(0, 10)
     const label = RESERVA_CERRADA_LABEL[day] || 'ese día'
-    return `No aceptamos reservas de mesa para ${label}.`
+    const encargo = isEncargoCerrada(day) ?
+      ' Tampoco aceptamos encargos para recoger ese día.'
+    : ' Puedes encargar comida para llevar.'
+    return `No aceptamos reservas de mesa para ${label}.${encargo}`
   }
 
   function isNochevieja(fecha) {
@@ -85,6 +95,7 @@
     ENCARGO_31_PEDIDO_HASTA,
     MSGS,
     isReservaCerrada,
+    isEncargoCerrada,
     mensajeReservaCerrada,
     isNochevieja,
     isEncargo31PedidoAbierto,
