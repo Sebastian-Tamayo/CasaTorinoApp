@@ -599,7 +599,7 @@ async function allowTpvLogin(user) {
 }
 
 function bootstrapLoginDeniedMessage() {
-  return 'Crea tu usuario abajo (nombre + PIN) y vuelve a entrar'
+  return 'Introduce tu PIN en el teclado para entrar'
 }
 
 function isBootstrapUser(user) {

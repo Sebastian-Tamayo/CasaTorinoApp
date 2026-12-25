@@ -3176,18 +3176,15 @@
           <input id="gateCreatePin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
         </label>
         <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--muted);font-weight:600">
-          Solo la primera vez. Luego entras arriba con tu nombre + PIN.
+          Paso 1 de 2. Después elegirás tu nombre y PIN en el teclado.
         </p>
         <p class="gate-create-hint" id="gateCreateExists" hidden></p>
         <div class="gate-panel-actions">
-          <button type="button" class="cancel" id="gateCreateCancel">Cancelar</button>
-          <button type="button" class="ok" id="gateCreateSave">Crear y entrar</button>
+          <button type="button" class="cancel" id="gateCreateCancel">Volver</button>
+          <button type="button" class="ok" id="gateCreateSave">Continuar</button>
         </div>
       </div>
       <div class="gate-err" id="gateErr" aria-live="polite"></div>
-      <div class="gate-links" id="gateLinks">
-        <button type="button" id="gateBtnCreate">Crear mi usuario</button>
-      </div>
       <a class="gate-back" href="interno.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     </div>
   </div>
@@ -3941,7 +3938,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-25-tpv-auto-registro'
+      const TPV_CLIENT_VERSION = '2026-12-25-tpv-alta-dos-pasos'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -4403,23 +4400,24 @@
         }
       }
 
-      function showGateMode(mode) {
+      const GATE_REGISTER_VALUE = '__register__'
+      let gateLoginSelectLock = false
+
+      function showGateMode(mode, opts) {
         const login = $('gateLoginBlock')
         const create = $('gateCreateUser')
-        const links = $('gateLinks')
         const sub = $('gateSub')
         if (login) login.hidden = mode !== 'login'
         if (create) create.hidden = mode !== 'create'
-        if (links) links.hidden = mode !== 'login'
         if (mode !== 'create') resetGateCreateExistsUi()
         if (sub) {
           sub.textContent =
             mode === 'create'
-              ? 'Primera vez: nombre + PIN'
-              : 'Elige tu nombre e introduce tu PIN'
+              ? 'Paso 1: tu nombre y PIN (4 dígitos)'
+              : 'Paso 2: elige tu nombre e introduce tu PIN'
         }
-        if ($('gateErr')) $('gateErr').textContent = ''
-        if (mode === 'login') void loadGateUsers()
+        if ($('gateErr') && mode === 'create') $('gateErr').textContent = ''
+        if (mode === 'login') void loadGateUsers(opts?.preselectUserId)
       }
 
       async function unlockTpv(user) {
@@ -4454,10 +4452,11 @@
 
       let gateUsersCache = []
 
-      async function loadGateUsers() {
+      async function loadGateUsers(preselectUserId) {
         const sel = $('gateLoginUser')
         if (!sel) return
-        const prev = String(sel.value || '')
+        const prev = String(preselectUserId || sel.value || '')
+        const registerOpt = `<option value="${GATE_REGISTER_VALUE}">No apareces — nombre y PIN</option>`
         try {
           const r = await fetch('/api/tpv-auth', {
             method: 'POST',
@@ -4476,8 +4475,12 @@
               return String(a.name).localeCompare(String(b.name), 'es')
             })
           if (!withPin.length) {
-            sel.innerHTML =
-              '<option value="">Nadie tiene PIN — pulsa Crear mi usuario</option>'
+            gateLoginSelectLock = true
+            sel.innerHTML = registerOpt
+            sel.value = GATE_REGISTER_VALUE
+            gateLoginSelectLock = false
+            showGateMode('create')
+            void loadRegisterPicklist()
             return
           }
           sel.innerHTML =
@@ -4489,8 +4492,9 @@
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')}</option>`,
               )
-              .join('')
-          if (prev && withPin.some((u) => u.id === prev)) {
+              .join('') +
+            registerOpt
+          if (prev && prev !== GATE_REGISTER_VALUE && withPin.some((u) => u.id === prev)) {
             sel.value = prev
           } else if (withPin.length === 1) {
             // Un solo usuario (TPV FÍSICO): ya seleccionado para solo poner el PIN
@@ -4608,8 +4612,13 @@
           })
           const data = await r.json().catch(() => ({}))
           if (!r.ok || !data.ok) {
-            if (r.status === 409 && data.existing) {
-              showGateCreateExists(data.existing)
+            if (r.status === 409 && data.existing?.id) {
+              showGateMode('login', { preselectUserId: data.existing.id })
+              if ($('gateErr')) {
+                $('gateErr').textContent =
+                  data.error || 'Ya tienes usuario — introduce tu PIN.'
+              }
+              return
             }
             if ($('gateErr')) {
               $('gateErr').textContent = data.error || 'No se pudo crear'
@@ -4622,14 +4631,12 @@
           if ($('gateRegisterPick')) $('gateRegisterPick').value = ''
           if ($('gateErr')) $('gateErr').textContent = ''
           resetGateCreateExistsUi()
-          if (data.entered !== false && data.user) {
-            await unlockTpv(data.user)
-            return
-          }
-          showGateMode('login')
+          const newId = String(data.user?.id || '').trim()
+          showGateMode('login', { preselectUserId: newId })
+          pinBuf = ''
+          paintPinDots()
           if ($('gateErr')) {
-            $('gateErr').textContent =
-              data.message || 'PIN guardado. Entra arriba con tu nombre.'
+            $('gateErr').textContent = 'Listo. Tu nombre ya está seleccionado — introduce tu PIN.'
           }
         } catch (err) {
           console.warn('registerUser', err)
@@ -4698,11 +4705,6 @@
         return false
       }
 
-      $('gateBtnCreate')?.addEventListener('click', () => {
-        resetGateCreateExistsUi()
-        showGateMode('create')
-        void loadRegisterPicklist()
-      })
       $('gateRegisterPick')?.addEventListener('change', () => {
         const n = String($('gateRegisterPick')?.value || '').trim()
         const inp = $('gateCreateName')
@@ -4711,6 +4713,17 @@
       $('gateCreateCancel')?.addEventListener('click', () => showGateMode('login'))
       $('gateCreateSave')?.addEventListener('click', () => void createTpvUser())
       $('gateLoginUser')?.addEventListener('change', () => {
+        if (gateLoginSelectLock) return
+        const val = String($('gateLoginUser')?.value || '')
+        if (val === GATE_REGISTER_VALUE) {
+          gateLoginSelectLock = true
+          if ($('gateLoginUser')) $('gateLoginUser').value = ''
+          gateLoginSelectLock = false
+          resetGateCreateExistsUi()
+          showGateMode('create')
+          void loadRegisterPicklist()
+          return
+        }
         pinBuf = ''
         paintPinDots()
         if ($('gateErr')) $('gateErr').textContent = ''
