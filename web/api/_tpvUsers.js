@@ -104,6 +104,8 @@ function normalizeStore(raw) {
   }
 }
 
+const SEED_USER_IDS = new Set(SEED_USERS.map((s) => String(s.id)))
+
 function seedFromDefaults() {
   const users = SEED_USERS.map((s) => {
     const pin = s.pin ? String(s.pin) : ''
@@ -127,6 +129,41 @@ function seedFromDefaults() {
   }
 }
 
+/** Sube storeVersion sin perder altas manuales (p. ej. Juan). */
+function mergeSeedWithExisting(existingUsers) {
+  const byId = new Map()
+  for (const s of SEED_USERS) {
+    byId.set(s.id, {
+      id: s.id,
+      name: s.name,
+      role: normalizeRole(s.role),
+      pinHash: '',
+      pinSet: false,
+    })
+  }
+  for (const u of existingUsers || []) {
+    if (!u || !u.id || !u.name) continue
+    const id = String(u.id)
+    const row = {
+      id,
+      name: String(u.name).trim().slice(0, 40),
+      role: normalizeRole(u.role),
+      pinHash: u.pinHash ? String(u.pinHash) : '',
+      pinSet: Boolean(u.pinSet && u.pinHash),
+    }
+    if (byId.has(id)) {
+      const seed = byId.get(id)
+      if (row.pinSet) {
+        seed.pinHash = row.pinHash
+        seed.pinSet = true
+      }
+      continue
+    }
+    if (!SEED_USER_IDS.has(id)) byId.set(id, row)
+  }
+  return [...byId.values()]
+}
+
 /** Memoria local si no hay Supabase (tests / boot sin env). */
 let memoryStore = null
 
@@ -139,17 +176,13 @@ async function loadUsersStore() {
   }
   const raw = await getJson(USERS_KEY, null)
   const normalized = raw && Array.isArray(raw.users) ? normalizeStore(raw) : null
-  if (
-    !normalized ||
-    normalized.users.length === 0 ||
-    normalized.storeVersion < USERS_STORE_VERSION
-  ) {
+  if (!normalized || normalized.users.length === 0) {
     const seeded = seedFromDefaults()
     try {
       await setJson(USERS_KEY, seeded)
       await syncFloorWaiters(seeded.users)
       console.warn(
-        '[tpv-users] reseed storeVersion',
+        '[tpv-users] reseed vacío storeVersion',
         USERS_STORE_VERSION,
         'epoch',
         seeded.sessionEpoch,
@@ -158,6 +191,30 @@ async function loadUsersStore() {
       console.warn('[tpv-users] seed', err)
     }
     return seeded
+  }
+  if (normalized.storeVersion < USERS_STORE_VERSION) {
+    const mergedUsers = mergeSeedWithExisting(normalized.users)
+    const migrated = {
+      ...normalized,
+      users: mergedUsers,
+      storeVersion: USERS_STORE_VERSION,
+      sessionEpoch: Date.now(),
+      jornadaLoginDay: normalized.jornadaLoginDay || '',
+      updatedAt: Date.now(),
+    }
+    try {
+      await setJson(USERS_KEY, migrated)
+      await syncFloorWaiters(migrated.users)
+      console.warn(
+        '[tpv-users] migrate storeVersion',
+        USERS_STORE_VERSION,
+        'users',
+        mergedUsers.length,
+      )
+    } catch (err) {
+      console.warn('[tpv-users] migrate', err)
+    }
+    return migrated
   }
   return normalized
 }
@@ -250,6 +307,15 @@ function findByPin(store, pin) {
 
 function findById(store, id) {
   return (store.users || []).find((u) => u.id === String(id || '')) || null
+}
+
+function findByName(store, name) {
+  const n = String(name || '').trim().toLowerCase()
+  if (!n) return null
+  return (
+    (store.users || []).find((u) => String(u.name || '').trim().toLowerCase() === n) ||
+    null
+  )
 }
 
 function pendingUsers(store) {
@@ -348,8 +414,12 @@ async function createUser(name, adminPin, _userPin) {
   const n = String(name || '').trim().slice(0, 40)
   if (!n) throw new Error('Escribe un nombre')
   const store = await loadUsersStore()
-  if (store.users.some((u) => u.name.toLowerCase() === n.toLowerCase())) {
-    throw new Error('Ya existe ese usuario')
+  const dup = findByName(store, n)
+  if (dup) {
+    const err = new Error('Ya existe ese usuario')
+    err.code = 'USER_EXISTS'
+    err.existing = publicUser(dup)
+    throw err
   }
   let id = slugUserId(n)
   if (!id || store.users.some((u) => u.id === id)) {
@@ -365,6 +435,34 @@ async function createUser(name, adminPin, _userPin) {
   store.users.push(u)
   await saveUsersStore(store)
   return publicUser(u)
+}
+
+/**
+ * Borra un usuario staff (no semilla). Requiere PIN admin.
+ * Si tenía PIN, desaparece del login; si no, del primer acceso.
+ */
+async function deleteUser(userId, adminPin) {
+  if (!(await adminPinOk(adminPin))) {
+    throw new Error('PIN incorrecto')
+  }
+  const id = String(userId || '').trim()
+  if (!id) throw new Error('Usuario no encontrado')
+  if (SEED_USER_IDS.has(id)) {
+    throw new Error('No se puede borrar un usuario del sistema')
+  }
+  const store = await loadUsersStore()
+  const idx = (store.users || []).findIndex((u) => u.id === id)
+  if (idx < 0) throw new Error('Usuario no encontrado')
+  const [removed] = store.users.splice(idx, 1)
+  await saveUsersStore(store)
+  return publicUser(removed)
+}
+
+async function deleteUserByName(name, adminPin) {
+  const store = await loadUsersStore()
+  const u = findByName(store, name)
+  if (!u) throw new Error('Usuario no encontrado')
+  return deleteUser(u.id, adminPin)
 }
 
 function hubAccessPins() {
@@ -467,6 +565,9 @@ module.exports = {
   setUserPin,
   clearUserPin,
   createUser,
+  deleteUser,
+  deleteUserByName,
+  findByName,
   authenticatePin,
   authenticateUserPin,
   allowTpvLogin,
@@ -475,6 +576,7 @@ module.exports = {
   isJornadaOpen,
   adminPinOk,
   findById,
+  mergeSeedWithExisting,
   syncFloorWaiters,
   bumpJornadaLoginEpoch,
   clearJornadaReloginDay,

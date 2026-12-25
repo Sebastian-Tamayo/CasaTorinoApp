@@ -12,6 +12,9 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  deleteUser,
+  deleteUserByName,
+  mergeSeedWithExisting,
   pendingUsers,
   gateUsers,
   BOOTSTRAP_USER_IDS,
@@ -83,6 +86,19 @@ async function main() {
   const fromCookie = await allowTpvLogin({ id: ali.id, name: ali.name, role: 'staff' })
   assert.ok(fromCookie && fromCookie.pinSet, 'allowTpvLogin sin pinSet en cookie')
 
+  const migrated = mergeSeedWithExisting([
+    ...(await loadUsersStore()).users,
+    {
+      id: 'u-juan-test',
+      name: 'Juan',
+      role: 'staff',
+      pinHash: '',
+      pinSet: false,
+    },
+  ])
+  assert.ok(migrated.some((u) => u.id === 'u-juan-test'), 'migrate conserva custom')
+  assert.ok(migrated.some((u) => u.id === 'u-tpv-fisico'), 'migrate conserva seed')
+
   const neu = await createUser('Nueva', CREATE_USER_PIN)
   assert.ok(neu && neu.name === 'Nueva')
   assert.strictEqual(neu.pinSet, false, 'nuevo sin PIN')
@@ -106,6 +122,18 @@ async function main() {
     () => clearUserPin(ali.id, '0000'),
     /PIN incorrecto/,
     'clearPin exige admin',
+  )
+
+  const juan = await createUser('JuanTest', CREATE_USER_PIN)
+  const del = await deleteUser(juan.id, CREATE_USER_PIN)
+  assert.strictEqual(del.name, 'JuanTest')
+  assert.ok(
+    !(await loadUsersStore()).users.some((u) => u.id === juan.id),
+    'deleteUser quita del store',
+  )
+  await assert.rejects(
+    () => deleteUser('u-sebas', CREATE_USER_PIN),
+    /No se puede borrar/,
   )
 
   console.log('OK test-tpv-users')

@@ -7,6 +7,7 @@
  * POST /api/tpv-auth  { "action": "setPin", userId, pin } → primer acceso
  * POST /api/tpv-auth  { "action": "clearPin", adminPin, userId } → quita PIN (vuelve a Primer acceso)
  * POST /api/tpv-auth  { "action": "createUser", adminPin, name } → alta sin PIN (luego Primer acceso)
+ * POST /api/tpv-auth  { "action": "deleteUser", adminPin, userId? | name? } → borrar staff
  * POST /api/tpv-auth  { "action": "listUsers" } → nombres (sesión OK)
  * POST /api/tpv-auth  { "action": "switchUser", userId, pin } → cambio de usuario
  * POST /api/tpv-auth  { "action": "getAudit", adminPin } → monitor TPV
@@ -35,6 +36,8 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  deleteUser,
+  deleteUserByName,
   authenticatePin,
   authenticateUserPin,
   allowTpvLogin,
@@ -325,6 +328,30 @@ module.exports = async function handler(req, res) {
             body.userPin || body.newUserPin,
           )
           return json(res, 200, { ok: true, action: 'createUser', user })
+        } catch (err) {
+          const msg = String(err && err.message ? err.message : err)
+          const status =
+            err && err.code === 'USER_EXISTS'
+              ? 409
+              : /^PIN incorrecto$/i.test(msg)
+                ? 401
+                : 400
+          return json(res, status, {
+            ok: false,
+            error: msg,
+            existing: err && err.existing ? err.existing : undefined,
+          })
+        }
+      }
+
+      if (action === 'deleteUser') {
+        if (pinRateLimited(req, res)) return
+        try {
+          const user = body.userId
+            ? await deleteUser(body.userId, body.adminPin)
+            : await deleteUserByName(body.name, body.adminPin)
+          auditLoginSafe('delete_user', user, 'baja manual')
+          return json(res, 200, { ok: true, action: 'deleteUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
           const status = /^PIN incorrecto$/i.test(msg) ? 401 : 400
