@@ -1335,6 +1335,23 @@
     .gate-panel .gate-panel-actions .cancel {
       background: var(--card); color: var(--muted);
     }
+    .gate-panel .gate-panel-actions--stack {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .gate-panel .gate-panel-actions .ghost.danger {
+      flex: none;
+      background: rgba(185, 28, 28, .12);
+      color: #b91c1c;
+      border-color: rgba(185, 28, 28, .35);
+    }
+    .gate-create-hint {
+      margin: .45rem 0 0;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.35;
+    }
     .tpv-user-switch {
       display: inline-flex; align-items: center; max-width: 11rem;
     }
@@ -3143,36 +3160,32 @@
           <button type="button" class="ghost" data-k="ok">Entrar</button>
         </div>
       </div>
-      <div class="gate-panel" id="gateFirstAccess" hidden>
-        <label>Quién eres
-          <select id="gatePendingUser" aria-label="Usuario sin PIN"></select>
-        </label>
-        <label>Elige tu PIN (4 dígitos)
-          <input id="gateNewPin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-        </label>
-        <label>Repite el PIN
-          <input id="gateNewPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-        </label>
-        <div class="gate-panel-actions">
-          <button type="button" class="cancel" id="gateFirstCancel">Cancelar</button>
-          <button type="button" class="ok" id="gateFirstSave">Guardar e entrar</button>
-        </div>
-      </div>
       <div class="gate-panel" id="gateCreateUser" hidden>
         <label>Nombre del nuevo usuario
           <input id="gateCreateName" type="text" maxlength="40" autocomplete="off" />
         </label>
+        <label>PIN del usuario (4 dígitos)
+          <input id="gateCreatePin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
+        </label>
+        <label>Repite el PIN
+          <input id="gateCreatePin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
+        </label>
         <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--muted);font-weight:600">
-          Sin PIN: la persona hará <b>Primer acceso</b> y creará el suyo.
+          El encargado confirma con su PIN. Después entra como el resto: nombre + PIN arriba.
         </p>
-        <div class="gate-panel-actions">
-          <button type="button" class="cancel" id="gateCreateCancel">Cancelar</button>
-          <button type="button" class="ok" id="gateCreateSave">Crear</button>
+        <p class="gate-create-hint" id="gateCreateExists" hidden></p>
+        <div class="gate-panel-actions gate-panel-actions--stack">
+          <button type="button" class="ghost danger" id="gateCreateDelete" hidden>
+            Quitar este usuario
+          </button>
+          <div class="gate-panel-actions">
+            <button type="button" class="cancel" id="gateCreateCancel">Cancelar</button>
+            <button type="button" class="ok" id="gateCreateSave">Crear</button>
+          </div>
         </div>
       </div>
       <div class="gate-err" id="gateErr" aria-live="polite"></div>
       <div class="gate-links" id="gateLinks">
-        <button type="button" id="gateBtnFirst">Primer acceso</button>
         <button type="button" id="gateBtnCreate">Nuevo usuario</button>
       </div>
       <a class="gate-back" href="interno.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
@@ -3928,7 +3941,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-19-tpv-two-tones'
+      const TPV_CLIENT_VERSION = '2026-12-25-tpv-alta-unificada'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -4298,7 +4311,7 @@
         if ($('tpvSwitchSub')) {
           $('tpvSwitchSub').textContent =
             mode === 'createConfirm'
-              ? 'Introduce el PIN para confirmar'
+              ? 'PIN de encargado (Total día / Lore·Sebas·caja). No el del nuevo usuario ni 0912.'
               : `Introduce el PIN de ${user?.name || 'este usuario'}`
         }
         if ($('tpvSwitchErr')) $('tpvSwitchErr').textContent = ''
@@ -4392,21 +4405,18 @@
 
       function showGateMode(mode) {
         const login = $('gateLoginBlock')
-        const first = $('gateFirstAccess')
         const create = $('gateCreateUser')
         const links = $('gateLinks')
         const sub = $('gateSub')
         if (login) login.hidden = mode !== 'login'
-        if (first) first.hidden = mode !== 'first'
         if (create) create.hidden = mode !== 'create'
         if (links) links.hidden = mode !== 'login'
+        if (mode !== 'create') resetGateCreateExistsUi()
         if (sub) {
           sub.textContent =
-            mode === 'first'
-              ? 'Elige tu nombre y crea tu PIN (solo la primera vez)'
-              : mode === 'create'
-                ? 'Solo el nombre: el nuevo hará Primer acceso'
-                : 'Elige tu nombre e introduce tu PIN'
+            mode === 'create'
+              ? 'Alta con PIN — solo encargado'
+              : 'Elige tu nombre e introduce tu PIN'
         }
         if ($('gateErr')) $('gateErr').textContent = ''
         if (mode === 'login') void loadGateUsers()
@@ -4467,7 +4477,7 @@
             })
           if (!withPin.length) {
             sel.innerHTML =
-              '<option value="">Nadie tiene PIN aún — usa Primer acceso</option>'
+              '<option value="">Nadie tiene PIN — encargado: Nuevo usuario</option>'
             return
           }
           sel.innerHTML =
@@ -4521,110 +4531,35 @@
         }
       }
 
-      async function loadPendingUsers() {
-        const sel = $('gatePendingUser')
-        if (!sel) return
-        sel.innerHTML = '<option value="">Cargando…</option>'
-        try {
-          const r = await fetch('/api/tpv-auth', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'pendingUsers' }),
-          })
-          const data = await r.json().catch(() => ({}))
-          const list = (Array.isArray(data.users) ? data.users : []).slice().sort((a, b) => {
-            if (a.id === 'u-tpv-fisico') return -1
-            if (b.id === 'u-tpv-fisico') return 1
-            return String(a.name || '').localeCompare(String(b.name || ''), 'es')
-          })
-          if (!list.length) {
-            sel.innerHTML = '<option value="">No hay nadie pendiente de PIN</option>'
-            if ($('gateErr')) {
-              $('gateErr').textContent =
-                'Todos tienen PIN. Cancela y elige tu nombre en la pantalla principal'
-            }
-            return
-          }
-          sel.innerHTML =
-            '<option value="">— Elige tu nombre —</option>' +
-            list
-              .map(
-                (u) =>
-                  `<option value="${String(u.id).replace(/"/g, '')}">${String(u.name || '').replace(/</g, '&lt;')}</option>`,
-              )
-              .join('')
-          // Si solo queda TPV FÍSICO (u otros), preseleccionar el primero útil
-          if (list.some((u) => u.id === 'u-tpv-fisico')) {
-            sel.value = 'u-tpv-fisico'
-          } else if (list.length === 1) {
-            sel.value = list[0].id
-          }
-        } catch (err) {
-          console.warn('pendingUsers', err)
-          sel.innerHTML = '<option value="">Error al cargar</option>'
+      let gateCreateExistingUser = null
+
+      function resetGateCreateExistsUi() {
+        gateCreateExistingUser = null
+        const hint = $('gateCreateExists')
+        const del = $('gateCreateDelete')
+        if (hint) {
+          hint.hidden = true
+          hint.textContent = ''
         }
+        if (del) del.hidden = true
       }
 
-      async function saveFirstAccessPin() {
-        const userId = String($('gatePendingUser')?.value || '').trim()
-        const pin = String($('gateNewPin')?.value || '').trim()
-        const pin2 = String($('gateNewPin2')?.value || '').trim()
-        if (!userId) {
-          if ($('gateErr')) $('gateErr').textContent = 'Elige tu nombre'
-          return
-        }
-        if (!/^\d{4}$/.test(pin)) {
-          if ($('gateErr')) $('gateErr').textContent = 'El PIN debe ser 4 dígitos'
-          return
-        }
-        if (pin !== pin2) {
-          if ($('gateErr')) $('gateErr').textContent = 'Los PIN no coinciden'
-          return
-        }
-        try {
-          const r = await fetch('/api/tpv-auth', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'setPin',
-              userId,
-              pin,
-              pinConfirm: pin2,
-            }),
-          })
-          const data = await r.json().catch(() => ({}))
-          if (!r.ok || !data.ok) {
-            if ($('gateErr')) $('gateErr').textContent = data.error || 'No se pudo guardar'
-            return
-          }
-          if ($('gateNewPin')) $('gateNewPin').value = ''
-          if ($('gateNewPin2')) $('gateNewPin2').value = ''
-          // Cualquier usuario con PIN → entra ya (abre jornada con Inicio)
-          if (data.entered !== false && data.user) {
-            await unlockTpv(data.user)
-            return
-          }
-          showGateMode('login')
-          await loadGateUsers()
-          if ($('gateErr')) {
-            $('gateErr').textContent =
-              data.message || 'PIN guardado. Entra con tu PIN y pulsa Inicio para abrir jornada'
-          }
-        } catch (err) {
-          console.warn('setPin', err)
-          if ($('gateErr')) $('gateErr').textContent = 'No se pudo guardar el PIN'
-        }
+      function showGateCreateExists(existing) {
+        const ex = existing && existing.id ? existing : null
+        gateCreateExistingUser = ex
+        const hint = $('gateCreateExists')
+        const del = $('gateCreateDelete')
+        if (!ex || !hint || !del) return
+        hint.hidden = false
+        hint.textContent = ex.pinSet
+          ? `«${ex.name}» ya existe con PIN — que entre arriba. Para repetir el alta, quítalo aquí.`
+          : `«${ex.name}» existe sin PIN — pon el PIN abajo y pulsa Crear, o quítalo.`
+        del.hidden = false
       }
 
-      async function createTpvUser() {
-        const name = String($('gateCreateName')?.value || '').trim()
-        if (!name) {
-          if ($('gateErr')) $('gateErr').textContent = 'Escribe un nombre'
-          return
-        }
-        // Pad táctil obligatorio (window.prompt falla / se salta en móvil)
+      async function deleteTpvUserByName(name) {
+        const n = String(name || '').trim()
+        if (!n) return
         const adminPin = await requestCreateConfirmPin()
         if (adminPin == null) return
         if (!/^\d{4}$/.test(String(adminPin).trim())) {
@@ -4637,29 +4572,84 @@
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              action: 'createUser',
+              action: 'deleteUser',
               adminPin: String(adminPin).trim(),
-              name,
+              name: n,
             }),
           })
           const data = await r.json().catch(() => ({}))
           if (!r.ok || !data.ok) {
             if ($('gateErr')) {
-              $('gateErr').textContent = /administrador/i.test(String(data.error || ''))
-                ? 'PIN incorrecto'
-                : data.error || 'No se pudo crear'
+              $('gateErr').textContent = data.error || 'No se pudo quitar'
+            }
+            return
+          }
+          resetGateCreateExistsUi()
+          if ($('gateCreateName')) $('gateCreateName').value = ''
+          if ($('gateErr')) $('gateErr').textContent = ''
+          alert(`Usuario «${data.user?.name || n}» eliminado. Ya puedes crearlo de nuevo.`)
+        } catch (err) {
+          console.warn('deleteUser', err)
+          if ($('gateErr')) $('gateErr').textContent = 'No se pudo quitar el usuario'
+        }
+      }
+
+      async function createTpvUser() {
+        const name = String($('gateCreateName')?.value || '').trim()
+        const userPin = String($('gateCreatePin')?.value || '').trim()
+        const userPin2 = String($('gateCreatePin2')?.value || '').trim()
+        if (!name) {
+          if ($('gateErr')) $('gateErr').textContent = 'Escribe un nombre'
+          return
+        }
+        if (!/^\d{4}$/.test(userPin)) {
+          if ($('gateErr')) $('gateErr').textContent = 'El PIN del usuario debe ser 4 dígitos'
+          return
+        }
+        if (userPin !== userPin2) {
+          if ($('gateErr')) $('gateErr').textContent = 'Los PIN no coinciden'
+          return
+        }
+        resetGateCreateExistsUi()
+        const adminPin = await requestCreateConfirmPin()
+        if (adminPin == null) return
+        if (!/^\d{4}$/.test(String(adminPin).trim())) {
+          if ($('gateErr')) $('gateErr').textContent = 'PIN de encargado incorrecto'
+          return
+        }
+        try {
+          const r = await fetch('/api/tpv-auth', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'createUser',
+              adminPin: String(adminPin).trim(),
+              name,
+              userPin,
+              userPinConfirm: userPin2,
+            }),
+          })
+          const data = await r.json().catch(() => ({}))
+          if (!r.ok || !data.ok) {
+            if (r.status === 409 && data.existing) {
+              showGateCreateExists(data.existing)
+            }
+            if ($('gateErr')) {
+              $('gateErr').textContent = data.error || 'No se pudo crear'
             }
             return
           }
           if ($('gateCreateName')) $('gateCreateName').value = ''
+          if ($('gateCreatePin')) $('gateCreatePin').value = ''
+          if ($('gateCreatePin2')) $('gateCreatePin2').value = ''
           if ($('gateErr')) $('gateErr').textContent = ''
-          // Sin PIN: no puede entrar hasta Primer acceso
+          resetGateCreateExistsUi()
           alert(
-            `Usuario «${data.user?.name || name}» creado.\n` +
-              'Que pulse Primer acceso, elija su nombre y cree su PIN.',
+            `Usuario «${data.user?.name || name}» listo.\n` +
+              'Ya puede entrar arriba: su nombre + su PIN.',
           )
-          showGateMode('first')
-          void loadPendingUsers()
+          showGateMode('login')
         } catch (err) {
           console.warn('createUser', err)
           if ($('gateErr')) $('gateErr').textContent = 'No se pudo crear el usuario'
@@ -4727,14 +4717,21 @@
         return false
       }
 
-      $('gateBtnFirst')?.addEventListener('click', () => {
-        showGateMode('first')
-        void loadPendingUsers()
+      $('gateBtnCreate')?.addEventListener('click', () => {
+        resetGateCreateExistsUi()
+        showGateMode('create')
       })
-      $('gateBtnCreate')?.addEventListener('click', () => showGateMode('create'))
-      $('gateFirstCancel')?.addEventListener('click', () => showGateMode('login'))
+      $('gateCreateDelete')?.addEventListener('click', () => {
+        const name =
+          String($('gateCreateName')?.value || '').trim() ||
+          String(gateCreateExistingUser?.name || '')
+        if (!name) {
+          if ($('gateErr')) $('gateErr').textContent = 'Escribe el nombre a quitar'
+          return
+        }
+        void deleteTpvUserByName(name)
+      })
       $('gateCreateCancel')?.addEventListener('click', () => showGateMode('login'))
-      $('gateFirstSave')?.addEventListener('click', () => void saveFirstAccessPin())
       $('gateCreateSave')?.addEventListener('click', () => void createTpvUser())
       $('gateLoginUser')?.addEventListener('change', () => {
         pinBuf = ''

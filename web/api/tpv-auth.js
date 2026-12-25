@@ -6,7 +6,8 @@
  * POST /api/tpv-auth  { "action": "gateUsers" } → id/name/pinSet (login: elegir usuario)
  * POST /api/tpv-auth  { "action": "setPin", userId, pin } → primer acceso
  * POST /api/tpv-auth  { "action": "clearPin", adminPin, userId } → quita PIN (vuelve a Primer acceso)
- * POST /api/tpv-auth  { "action": "createUser", adminPin, name } → alta sin PIN (luego Primer acceso)
+ * POST /api/tpv-auth  { "action": "createUser", adminPin, name, userPin } → alta con PIN (encargado)
+ * POST /api/tpv-auth  { "action": "deleteUser", adminPin, userId? | name? } → borrar staff
  * POST /api/tpv-auth  { "action": "listUsers" } → nombres (sesión OK)
  * POST /api/tpv-auth  { "action": "switchUser", userId, pin } → cambio de usuario
  * POST /api/tpv-auth  { "action": "getAudit", adminPin } → monitor TPV
@@ -35,6 +36,8 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  deleteUser,
+  deleteUserByName,
   authenticatePin,
   authenticateUserPin,
   allowTpvLogin,
@@ -42,6 +45,7 @@ const {
   getSessionEpoch,
   getJornadaReloginDay,
   adminPinOk,
+  isAdminPinError,
   publicUser,
 } = require('./_tpvUsers')
 const { appendLogin, getAudit } = require('./_tpvAudit')
@@ -311,7 +315,7 @@ module.exports = async function handler(req, res) {
           return json(res, 200, { ok: true, action: 'clearPin', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
-          const status = /^PIN incorrecto$/i.test(msg) ? 401 : 400
+          const status = isAdminPinError(msg) ? 401 : 400
           return json(res, status, { ok: false, error: msg })
         }
       }
@@ -319,15 +323,42 @@ module.exports = async function handler(req, res) {
       if (action === 'createUser') {
         if (pinRateLimited(req, res)) return
         try {
-          const user = await createUser(
-            body.name,
-            body.adminPin,
-            body.userPin || body.newUserPin,
-          )
+          const userPin = String(
+            body.userPin || body.newUserPin || body.pinUser || '',
+          ).trim()
+          const pin2 = String(body.userPinConfirm || body.pinConfirm || userPin).trim()
+          if (userPin !== pin2) {
+            return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
+          }
+          const user = await createUser(body.name, body.adminPin, userPin)
           return json(res, 200, { ok: true, action: 'createUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
-          const status = /^PIN incorrecto$/i.test(msg) ? 401 : 400
+          const status =
+            err && err.code === 'USER_EXISTS'
+              ? 409
+              : isAdminPinError(msg)
+                ? 401
+                : 400
+          return json(res, status, {
+            ok: false,
+            error: msg,
+            existing: err && err.existing ? err.existing : undefined,
+          })
+        }
+      }
+
+      if (action === 'deleteUser') {
+        if (pinRateLimited(req, res)) return
+        try {
+          const user = body.userId
+            ? await deleteUser(body.userId, body.adminPin)
+            : await deleteUserByName(body.name, body.adminPin)
+          auditLoginSafe('delete_user', user, 'baja manual')
+          return json(res, 200, { ok: true, action: 'deleteUser', user })
+        } catch (err) {
+          const msg = String(err && err.message ? err.message : err)
+          const status = isAdminPinError(msg) ? 401 : 400
           return json(res, status, { ok: false, error: msg })
         }
       }

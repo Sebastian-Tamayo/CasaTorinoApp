@@ -12,6 +12,9 @@ const {
   setUserPin,
   clearUserPin,
   createUser,
+  deleteUser,
+  deleteUserByName,
+  mergeSeedWithExisting,
   pendingUsers,
   gateUsers,
   BOOTSTRAP_USER_IDS,
@@ -83,14 +86,28 @@ async function main() {
   const fromCookie = await allowTpvLogin({ id: ali.id, name: ali.name, role: 'staff' })
   assert.ok(fromCookie && fromCookie.pinSet, 'allowTpvLogin sin pinSet en cookie')
 
-  const neu = await createUser('Nueva', CREATE_USER_PIN)
+  const migrated = mergeSeedWithExisting([
+    ...(await loadUsersStore()).users,
+    {
+      id: 'u-juan-test',
+      name: 'Juan',
+      role: 'staff',
+      pinHash: '',
+      pinSet: false,
+    },
+  ])
+  assert.ok(migrated.some((u) => u.id === 'u-juan-test'), 'migrate conserva custom')
+  assert.ok(migrated.some((u) => u.id === 'u-tpv-fisico'), 'migrate conserva seed')
+
+  const neu = await createUser('Nueva', CREATE_USER_PIN, '5555')
   assert.ok(neu && neu.name === 'Nueva')
-  assert.strictEqual(neu.pinSet, false, 'nuevo sin PIN')
-  assert.ok(
-    pendingUsers(await loadUsersStore()).some((u) => u.name === 'Nueva'),
-    'nuevo en primer acceso',
+  assert.strictEqual(neu.pinSet, true, 'alta con PIN')
+  assert.ok(await authenticateUserPin(neu.id, '5555'))
+  await assert.rejects(
+    () => createUser('Otra', CREATE_USER_PIN),
+    /4 dígitos/,
+    'createUser exige PIN',
   )
-  assert.strictEqual(await authenticateUserPin(neu.id, '5555'), null)
   assert.ok(isBootstrapUser(fisico) && isBootstrapUser(sebas) && !isBootstrapUser(ali))
   assert.ok((await getSessionEpoch()) > 0)
 
@@ -104,9 +121,25 @@ async function main() {
   )
   await assert.rejects(
     () => clearUserPin(ali.id, '0000'),
-    /PIN incorrecto/,
+    /encargado incorrecto/,
     'clearPin exige admin',
   )
+
+  const juan = await createUser('JuanTest', CREATE_USER_PIN, '7777')
+  const del = await deleteUser(juan.id, CREATE_USER_PIN)
+  assert.strictEqual(del.name, 'JuanTest')
+  assert.ok(
+    !(await loadUsersStore()).users.some((u) => u.id === juan.id),
+    'deleteUser quita del store',
+  )
+  await assert.rejects(
+    () => deleteUser('u-sebas', CREATE_USER_PIN),
+    /No se puede borrar/,
+  )
+
+  const aliNamed = await createUser('Ali', CREATE_USER_PIN, '1111')
+  assert.ok(aliNamed.pinSet && aliNamed.id === ali.id, 'asigna PIN a semilla sin PIN')
+  assert.ok(await authenticateUserPin(ali.id, '1111'))
 
   console.log('OK test-tpv-users')
 }
