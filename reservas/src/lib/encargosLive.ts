@@ -144,6 +144,7 @@ export function startEncargosLive(handlers: EncargosLiveHandlers): () => void {
         if (cancelled) return
         if (status === 'SUBSCRIBED') {
           handlers.onStatus?.(true)
+          tick()
         } else if (
           status === 'CHANNEL_ERROR' ||
           status === 'TIMED_OUT' ||

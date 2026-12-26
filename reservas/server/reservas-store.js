@@ -37,9 +37,9 @@ const ALERTS_KEY = 'tpvReservaAlerts'
 const ALERTS_MAX = 30
 const ALERT_TTL_MS = 24 * 60 * 60 * 1000
 
-/** @type {null | { items: any[], updatedAt: number }} */
+/** @type {null | { items: any[], kvUpdatedAt: number, localAt: number }} */
 let memory = null
-/** @type {null | { items: any[], updatedAt: number }} */
+/** @type {null | { items: any[], kvUpdatedAt: number, localAt: number }} */
 let encargosMemory = null
 /** TTL memoria instancia warm — menos lecturas ops_kv en poll staff. */
 const MEMORY_TTL_MS = 4000
@@ -162,13 +162,24 @@ async function sbFetch(path, options = {}) {
   throw lastErr || new Error('supabase fetch failed')
 }
 
-async function readOpsKey(key) {
+async function readOpsKeyRow(key) {
   const rows = await sbFetch(
     `ops_kv?key=eq.${encodeURIComponent(key)}&select=key,value,updated_at`,
     { method: 'GET' },
   )
   if (!Array.isArray(rows) || !rows.length) return null
-  return rows[0].value
+  return rows[0]
+}
+
+async function readOpsKey(key) {
+  const row = await readOpsKeyRow(key)
+  return row ? row.value : null
+}
+
+function itemsFromKvValue(value) {
+  if (Array.isArray(value)) return value
+  if (value && Array.isArray(value.items)) return value.items
+  return []
 }
 
 async function writeOpsKey(key, value) {
@@ -199,14 +210,27 @@ async function writeOpsKey(key, value) {
 }
 
 async function readItems() {
-  const value = await readOpsKey(ITEM_KEY)
-  if (Array.isArray(value)) return value
-  if (value && Array.isArray(value.items)) return value.items
-  return []
+  const row = await readOpsKeyRow(ITEM_KEY)
+  return itemsFromKvValue(row?.value)
 }
 
-async function writeItems(items) {
-  await writeOpsKey(ITEM_KEY, { items, updatedAt: Date.now() })
+/** PATCH si ya existe fila; POST upsert si es la primera escritura. */
+async function writeKvItems(key, items, expectedUpdatedAt) {
+  const value = { items, updatedAt: Date.now() }
+  const nowIso = new Date().toISOString()
+  if (expectedUpdatedAt) {
+    const patched = await sbFetch(
+      `ops_kv?key=eq.${encodeURIComponent(key)}&updated_at=eq.${encodeURIComponent(expectedUpdatedAt)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ value, updated_at: nowIso }),
+      },
+    )
+    if (!Array.isArray(patched) || !patched.length) return null
+    return patched[0]
+  }
+  await writeOpsKey(key, value)
+  return (await readOpsKeyRow(key)) || { value, updated_at: nowIso }
 }
 
 function normalizeAlerts(value) {
@@ -230,21 +254,27 @@ function normalizeAlerts(value) {
 }
 
 async function loadItems() {
+  const row = await readOpsKeyRow(ITEM_KEY)
+  const remoteUpdated = row ? Date.parse(row.updated_at) || 0 : 0
   if (
     memory &&
     Array.isArray(memory.items) &&
-    Date.now() - Number(memory.updatedAt || 0) < MEMORY_TTL_MS
+    memory.kvUpdatedAt === remoteUpdated &&
+    remoteUpdated > 0 &&
+    Date.now() - Number(memory.localAt || 0) < MEMORY_TTL_MS
   ) {
     return memory.items
   }
-  const items = await readItems()
-  memory = { items, updatedAt: Date.now() }
+  const items = itemsFromKvValue(row?.value)
+  memory = { items, kvUpdatedAt: remoteUpdated, localAt: Date.now() }
   return items
 }
 
-async function saveItems(items) {
-  memory = { items, updatedAt: Date.now() }
-  await writeItems(items)
+async function saveItems(items, expectedUpdatedAt) {
+  const written = await writeKvItems(ITEM_KEY, items, expectedUpdatedAt)
+  if (!written) return null
+  const remoteUpdated = Date.parse(written.updated_at) || Date.now()
+  memory = { items, kvUpdatedAt: remoteUpdated, localAt: Date.now() }
   return items
 }
 
@@ -254,64 +284,80 @@ export async function listReservas() {
 }
 
 export async function createReserva(item) {
-  const items = await loadItems()
-  const next = [item, ...items]
-  await saveItems(next)
-  return mapItem(item)
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const row = await readOpsKeyRow(ITEM_KEY)
+    const expectedAt = row?.updated_at || null
+    const items = itemsFromKvValue(row?.value)
+    const next = [item, ...items]
+    const saved = await saveItems(next, expectedAt)
+    if (saved) return mapItem(item)
+    memory = null
+    await sleep(45 * attempt)
+  }
+  throw new Error(
+    'No se pudo guardar la reserva (sincronización). Reinténtalo en unos segundos.',
+  )
 }
 
 export async function updateReserva(id, patch) {
-  const items = await loadItems()
-  const idx = items.findIndex((r) => r.id === id || r._id === id)
-  if (idx < 0) return null
-  const current = items[idx]
-  const clean = Object.fromEntries(
-    Object.entries(patch || {}).filter(([, v]) => v !== undefined),
-  )
-  const nextItem = {
-    ...current,
-    ...clean,
-    id: current.id || id,
-    codigo: current.codigo,
-    createdAt: current.createdAt,
-    creadoPor: current.creadoPor,
-    updatedAt: new Date().toISOString(),
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const row = await readOpsKeyRow(ITEM_KEY)
+    const expectedAt = row?.updated_at || null
+    const items = itemsFromKvValue(row?.value)
+    const idx = items.findIndex((r) => r.id === id || r._id === id)
+    if (idx < 0) return null
+    const current = items[idx]
+    const clean = Object.fromEntries(
+      Object.entries(patch || {}).filter(([, v]) => v !== undefined),
+    )
+    const nextItem = {
+      ...current,
+      ...clean,
+      id: current.id || id,
+      codigo: current.codigo,
+      createdAt: current.createdAt,
+      creadoPor: current.creadoPor,
+      updatedAt: new Date().toISOString(),
+    }
+    const next = items.slice()
+    next[idx] = nextItem
+    const saved = await saveItems(next, expectedAt)
+    if (saved) return mapItem(nextItem)
+    memory = null
+    await sleep(45 * attempt)
   }
-  const next = items.slice()
-  next[idx] = nextItem
-  await saveItems(next)
-  return mapItem(nextItem)
+  throw new Error('No se pudo actualizar la reserva (sincronización).')
 }
 
 /* ─── Encargos (store paralelo; no toca `reservas`) ─── */
 
 async function readEncargoItems() {
-  const value = await readOpsKey(ENCARGOS_KEY)
-  if (Array.isArray(value)) return value
-  if (value && Array.isArray(value.items)) return value.items
-  return []
-}
-
-async function writeEncargoItems(items) {
-  await writeOpsKey(ENCARGOS_KEY, { items, updatedAt: Date.now() })
+  const row = await readOpsKeyRow(ENCARGOS_KEY)
+  return itemsFromKvValue(row?.value)
 }
 
 async function loadEncargoItems() {
+  const row = await readOpsKeyRow(ENCARGOS_KEY)
+  const remoteUpdated = row ? Date.parse(row.updated_at) || 0 : 0
   if (
     encargosMemory &&
     Array.isArray(encargosMemory.items) &&
-    Date.now() - Number(encargosMemory.updatedAt || 0) < MEMORY_TTL_MS
+    encargosMemory.kvUpdatedAt === remoteUpdated &&
+    remoteUpdated > 0 &&
+    Date.now() - Number(encargosMemory.localAt || 0) < MEMORY_TTL_MS
   ) {
     return encargosMemory.items
   }
-  const items = await readEncargoItems()
-  encargosMemory = { items, updatedAt: Date.now() }
+  const items = itemsFromKvValue(row?.value)
+  encargosMemory = { items, kvUpdatedAt: remoteUpdated, localAt: Date.now() }
   return items
 }
 
-async function saveEncargoItems(items) {
-  encargosMemory = { items, updatedAt: Date.now() }
-  await writeEncargoItems(items)
+async function saveEncargoItems(items, expectedUpdatedAt) {
+  const written = await writeKvItems(ENCARGOS_KEY, items, expectedUpdatedAt)
+  if (!written) return null
+  const remoteUpdated = Date.parse(written.updated_at) || Date.now()
+  encargosMemory = { items, kvUpdatedAt: remoteUpdated, localAt: Date.now() }
   return items
 }
 
@@ -321,34 +367,50 @@ export async function listEncargos() {
 }
 
 export async function createEncargo(item) {
-  const items = await loadEncargoItems()
-  const next = [item, ...items]
-  await saveEncargoItems(next)
-  return mapItem(item)
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const row = await readOpsKeyRow(ENCARGOS_KEY)
+    const expectedAt = row?.updated_at || null
+    const items = itemsFromKvValue(row?.value)
+    const next = [item, ...items]
+    const saved = await saveEncargoItems(next, expectedAt)
+    if (saved) return mapItem(item)
+    encargosMemory = null
+    await sleep(45 * attempt)
+  }
+  throw new Error(
+    'No se pudo guardar el encargo (sincronización). Reinténtalo en unos segundos.',
+  )
 }
 
 export async function updateEncargo(id, patch) {
-  const items = await loadEncargoItems()
-  const idx = items.findIndex((r) => r.id === id || r._id === id)
-  if (idx < 0) return null
-  const current = items[idx]
-  const clean = Object.fromEntries(
-    Object.entries(patch || {}).filter(([, v]) => v !== undefined),
-  )
-  const nextItem = {
-    ...current,
-    ...clean,
-    id: current.id || id,
-    codigo: current.codigo,
-    kind: 'encargo',
-    createdAt: current.createdAt,
-    creadoPor: current.creadoPor,
-    updatedAt: new Date().toISOString(),
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const row = await readOpsKeyRow(ENCARGOS_KEY)
+    const expectedAt = row?.updated_at || null
+    const items = itemsFromKvValue(row?.value)
+    const idx = items.findIndex((r) => r.id === id || r._id === id)
+    if (idx < 0) return null
+    const current = items[idx]
+    const clean = Object.fromEntries(
+      Object.entries(patch || {}).filter(([, v]) => v !== undefined),
+    )
+    const nextItem = {
+      ...current,
+      ...clean,
+      id: current.id || id,
+      codigo: current.codigo,
+      kind: 'encargo',
+      createdAt: current.createdAt,
+      creadoPor: current.creadoPor,
+      updatedAt: new Date().toISOString(),
+    }
+    const next = items.slice()
+    next[idx] = nextItem
+    const saved = await saveEncargoItems(next, expectedAt)
+    if (saved) return mapItem(nextItem)
+    encargosMemory = null
+    await sleep(45 * attempt)
   }
-  const next = items.slice()
-  next[idx] = nextItem
-  await saveEncargoItems(next)
-  return mapItem(nextItem)
+  throw new Error('No se pudo actualizar el encargo (sincronización).')
 }
 
 async function loadAlerts() {
