@@ -9,8 +9,8 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-26-tpv-kick-sessions'
-const message = 'Actualiza — usuarios TPV: quitar y crear de nuevo'
+const required = '2026-12-26-tpv-kick-all-keep-users'
+const message = 'Actualiza — hay que volver a entrar con tu PIN (mesas intactas)'
 
 function forceInfo() {
   return { required, message }
