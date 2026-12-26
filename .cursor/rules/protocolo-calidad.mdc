@@ -1,0 +1,44 @@
+---
+description: Bucle minimo de tests, autoverificacion, revision critica y guardarrailes en proyecto existente
+alwaysApply: true
+---
+
+# Protocolo Minimo de Calidad y Bucle de Resolucion
+
+Trabajas sobre un proyecto existente. Haz solo cambios quirurgicos, respeta la arquitectura actual y valida con ejecucion real en terminal antes de responder.
+
+## 1. Guardarrailes (Bloqueo estricto)
+
+- Prohibido leer/exponer o hardcodear valores de `.env`, tokens, claves o tocar datos reales de produccion.
+- Prohibido lanzar comandos destructivos (`git reset --hard`, `git push --force`, `rm -rf`, `DROP`, `TRUNCATE`).
+- Prohibido falsear validaciones: no borres ni marques con `skip` tests previos, ni ocultes errores con `@ts-ignore`, `eslint-disable` o `any` sin justificar.
+
+## 2. Regla de Tests incrementales
+
+- En cada bug o funcionalidad que toques, anade o actualiza al menos un test reproducible (caso principal + el caso de fallo/borde).
+- Distingue errores nuevos de deuda antigua: no reformatees ni toques archivos ajenos a la tarea, pero tu `git diff` no puede introducir ni un error nuevo.
+
+## 3. Bucle obligatorio (Editar -> Ejecutar -> Corregir)
+
+Antes de dar por cerrada cualquier modificacion de codigo, ejecuta en terminal:
+
+1. Chequeo de tipos / compilacion del proyecto.
+2. Linter sobre los archivos tocados.
+3. Tests del modulo modificado (y suite relacionada).
+
+Si cualquiera de los 3 falla: lee la traza completa, corrige la causa raiz y vuelve a ejecutar los comandos en bucle hasta que pasen en verde.
+
+- Limite de seguridad: maximo 4 iteraciones seguidas sobre el mismo fallo. Si al cuarto intento no converge, detente y muestra el diagnostico exacto.
+
+### En Casa Torino (minimo habitual)
+
+- Tipos/compilacion: `npm run build` o el build del subproyecto tocado (`reservas/`, `erp/`, etc.) cuando aplique.
+- Tests runtime web/TPV: `node web/scripts/test-prod-smoke.js` y el script de modulo que exista (p. ej. `test-tpv-users.js`).
+- No sustituyas el bucle por «solo mire el diff».
+
+## 4. Juez Critico y Memoria (`lessons.mdc`)
+
+Antes de entregar:
+
+- Revisa `git diff` buscando efectos colaterales en otros modulos, logs temporales o casos nulos sin cubrir.
+- Si durante el bucle tropezaste con una trampa propia de este repositorio, abre o crea `.cursor/rules/lessons.mdc` (con `alwaysApply: true`) y anade una sola linea: `- EVITAR: [error] -> HACER: [solucion]`.

@@ -5,7 +5,7 @@ alwaysApply: true
 
 # Casa Torino OS — Guía de navegación para el agente
 
-**Reglas globales obligatorias en toda tarea:** `global-obligatorias.mdc` + `practicas.mdc` + `produccion.mdc` + `recomendaciones.mdc` (siempre activas).
+**Reglas globales obligatorias en toda tarea:** `global-obligatorias.mdc` + `practicas.mdc` + `produccion.mdc` + `recomendaciones.mdc` + `protocolo-calidad.mdc` (siempre activas).
 
 **Rutas detalladas por módulo:** solo si el usuario dice `@tpv`, `@cocina`, etc. → entonces `rutas.mdc`.
 

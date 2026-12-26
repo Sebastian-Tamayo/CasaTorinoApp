@@ -10,8 +10,9 @@ En **cualquier** prompt o tarea de este proyecto, aplica **siempre y de forma au
 1. `.cursor/rules/practicas.mdc`
 2. `.cursor/rules/produccion.mdc`
 3. `.cursor/rules/recomendaciones.mdc`
+4. `.cursor/rules/protocolo-calidad.mdc`
 
-Trátalas como si el usuario las hubiera invocado con `@` en cada mensaje. **No las ignores** aunque el usuario no escriba `/practicas`, `/produccion` ni `/recomendaciones`.
+Trátalas como si el usuario las hubiera invocado con `@` en cada mensaje. **No las ignores** aunque el usuario no escriba `/practicas`, `/produccion`, `/recomendaciones` ni `/protocolo-calidad`.
 
 ## Enrutamiento dinámico (alcance de carpetas)
 
