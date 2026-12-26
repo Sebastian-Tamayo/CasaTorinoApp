@@ -26,18 +26,13 @@ Fuente: **cierres de jornada** TPV en Supabase `ops_kv` (`cierres`).
 
 Destinatario fijo: **cafebartorino@gmail.com**.
 
-1. **Semanal (principal):** al **cerrar la caja de la jornada abierta el domingo**
-   (TPV → fin de jornada; `startedAt` con opsDay domingo).
-   - Domingo noche **o lunes a cualquier hora** (no hace falta que sea 00:30).
-   - **No** dispara al cerrar el sábado aunque sea domingo civil (madrugada):
-     eso marcaba la semana como enviada con el domingo a 0 €.
-   - Si el único envío fue **prematuro** o el domingo salió a 0 € y ahora hay
-     ventas → reenvía con force.
-2. **Semanal (programado, siempre):** crons Hobby `ops-daily-purge`
-   (06:00 y 09:00 UTC) →
-   - **Lunes 07–16 Madrid** (ambos crons: ~07/10 invierno, ~08/11 verano)
-   - **Martes 07–12 Madrid** (catch-up si el lunes falló)
-   - Idempotente; force si prematuro o domingo vacío corregible.
+1. **Semanal (garantizado):** **lunes ~14:00 Europe/Madrid**
+   (cron `0 13 * * *` UTC → 14:00 en invierno / 15:00 en verano).
+   Ventana lun 13–15. Para entonces el domingo ya está cerrado.
+   - Martes 07–12 Madrid: catch-up si el lunes falló.
+   - Si un envío previo fue prematuro o el domingo salió a 0 € → reenvía.
+2. **Semanal (opcional temprano):** al cerrar la jornada abierta el domingo
+   (TPV fin de caja; opsDay domingo). No dispara al cerrar el sábado de madrugada.
 3. **Mensual:** día **1** del mes ~08:00 Madrid.
 
 Diagnóstico: `GET /api/ops-health?informe=1`  
@@ -56,7 +51,7 @@ El destinatario está fijado en código a `cafebartorino@gmail.com` (no depende 
 
 1. No tocar el gate de versión de `/api/kitchen` create (TPV→cocina).
 2. Informe = suma de **cierres de jornada**; día = apertura (cierre lunes de jornada domingo = domingo ops).
-3. Semanal al cerrar jornada domingo (también si cierran el lunes) + backup lun/mar.
+3. Semanal garantizado lunes ~14:00 Madrid; opcional al cerrar jornada domingo.
 4. Cuidado con cuota CDN Hobby.
 
 <!-- redeploy-cierre-domingo -->
