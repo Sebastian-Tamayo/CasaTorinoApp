@@ -463,6 +463,8 @@ try {
   assert.ok(tpv.includes('type="time"') || tpv.includes("type='time'"))
   assert.ok(tpv.includes('isServicioHoraReserva'))
   assert.ok(tpv.includes('submitReservasQuickForm'))
+  assert.ok(tpv.includes('force: true'), 'TPV reserva staff con force')
+  assert.ok(tpv.includes('mergeReservasQuickLists'), 'TPV merge tras refresh')
   assert.ok(!tpv.includes('HORAS_RAPIDAS'))
   ok('reserva-web-hora-libre')
 } catch (err) {
@@ -475,6 +477,8 @@ try {
   assert.ok(store.includes("ENCARGOS_KEY = 'encargos'"))
   assert.ok(store.includes('listEncargos') && store.includes('createEncargo'))
   assert.ok(store.includes("ITEM_KEY = 'reservas'"), 'reservas key intacta')
+  assert.ok(store.includes('kvUpdatedAt'), 'reservas cache invalida por updated_at')
+  assert.ok(store.includes('writeKvItems'), 'reservas escribe con reintento')
   const apiEnc = fs.readFileSync(path.join(root, '../reservas/api/encargos.js'), 'utf8')
   assert.ok(apiEnc.includes("kind: 'encargo'"))
   assert.ok(apiEnc.includes('pushTpvReservaAlert'))

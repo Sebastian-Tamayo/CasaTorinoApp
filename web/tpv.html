@@ -3938,7 +3938,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-25-tpv-alta-dos-pasos'
+      const TPV_CLIENT_VERSION = '2026-12-26-reservas-sync-fix'
       const TPV_ACK_KEY = 'ct-tpv-ack-version'
       const $ = (id) => document.getElementById(id)
 
@@ -9432,17 +9432,30 @@
         renderReservasQuick()
       }
 
+      function mergeReservasQuickLists(fresh, keep) {
+        const map = new Map()
+        for (const r of fresh || []) {
+          if (r && r.id) map.set(r.id, r)
+        }
+        for (const r of keep || []) {
+          if (r && r.id && !map.has(r.id)) map.set(r.id, r)
+        }
+        return [...map.values()]
+      }
+
       async function loadReservasQuick(opts = {}) {
         const silent = Boolean(opts.silent)
         if (reservasQuickBusy) return
         reservasQuickBusy = true
         const btn = $('reservasQuickRefresh')
         if (btn) btn.disabled = true
+        const prevCache = reservasQuickCache
         try {
           const r = await fetch(RESERVAS_API, { cache: 'no-store' })
           if (!r.ok) throw new Error('No se pudieron cargar las reservas')
           const data = await r.json().catch(() => [])
-          reservasQuickCache = Array.isArray(data) ? data : []
+          const fresh = Array.isArray(data) ? data : []
+          reservasQuickCache = mergeReservasQuickLists(fresh, prevCache)
           renderReservasQuick()
           if (!silent) showTpvToast('Reservas actualizadas')
         } catch (err) {
@@ -9757,6 +9770,7 @@
               personas,
               notas,
               creadoPor,
+              force: true,
             }),
           })
           const data = await r.json().catch(() => ({}))
@@ -9768,7 +9782,10 @@
           resetReservasQuickForm()
           setReservasFormMsg(okMsg, 'ok')
           if (data && data.id) {
-            reservasQuickCache = [data, ...reservasQuickCache]
+            reservasQuickCache = [data, ...reservasQuickCache.filter((x) => x.id !== data.id)]
+            const hoy = madridTodayYmd()
+            if (String(data.fecha || fecha) > hoy) setReservasQuickTab('proximos')
+            else setReservasQuickTab('hoy')
             renderReservasQuick()
           }
           await loadReservasQuick({ silent: true })

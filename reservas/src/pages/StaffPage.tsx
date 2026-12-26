@@ -8,12 +8,12 @@ import {
   updateReservation,
   updateReservationStatus,
 } from '../lib/api'
+import { madridTodayISO } from '../lib/madridDate'
 import { startReservasLive } from '../lib/reservasLive'
 import type { Reservation, ReservationStatus } from '../types'
 
 function todayISO() {
-  const d = new Date()
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  return madridTodayISO()
 }
 
 function formatFecha(iso: string) {
