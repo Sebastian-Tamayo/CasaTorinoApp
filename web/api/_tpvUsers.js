@@ -14,10 +14,12 @@ const USERS_KEY = 'tpv_users'
 const FLOOR_KEY = 'floor_plan'
 const JORNADA_KEY = 'jornada'
 /**
- * Subir esto fuerza reseedar usuarios + nuevo sessionEpoch
- * (invalida cookies; NO toca mesas/jornada/cocina).
+ * Subir esto puede migrar usuarios (versiones antiguas) o solo sessionEpoch (v11+).
+ * Invalida cookies TPV; NO toca mesas / jornada / cocina (clave distinta en ops_kv).
  */
-const USERS_STORE_VERSION = 10
+const USERS_STORE_VERSION = 11
+/** Migraciones >= esta versión: solo nuevo sessionEpoch; lista users intacta. */
+const USERS_MIGRATE_USERS_UNTIL = 10
 
 /** Staff a eliminar en migración v9 (TPV). */
 const PURGE_STAFF_NAMES = new Set(['juan', 'juan pablo'])
@@ -246,9 +248,13 @@ async function loadUsersStore() {
     return seeded
   }
   if (normalized.storeVersion < USERS_STORE_VERSION) {
-    const mergedUsers = withoutPurgedStaff(
-      mergeSeedWithExisting(withoutPurgedStaff(normalized.users)),
-    )
+    const needsUserMerge =
+      normalized.storeVersion < USERS_MIGRATE_USERS_UNTIL
+    const mergedUsers = needsUserMerge
+      ? withoutPurgedStaff(
+          mergeSeedWithExisting(withoutPurgedStaff(normalized.users)),
+        )
+      : normalized.users
     const migrated = {
       ...normalized,
       users: mergedUsers,
@@ -263,8 +269,11 @@ async function loadUsersStore() {
       console.warn(
         '[tpv-users] migrate storeVersion',
         USERS_STORE_VERSION,
+        needsUserMerge ? 'merge-users' : 'kick-only',
         'users',
         mergedUsers.length,
+        'epoch',
+        migrated.sessionEpoch,
       )
     } catch (err) {
       console.warn('[tpv-users] migrate', err)
