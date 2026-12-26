@@ -17,7 +17,22 @@ const JORNADA_KEY = 'jornada'
  * Subir esto fuerza reseedar usuarios + nuevo sessionEpoch
  * (invalida cookies; NO toca mesas/jornada/cocina).
  */
-const USERS_STORE_VERSION = 8
+const USERS_STORE_VERSION = 9
+
+/** Staff a eliminar en migración v9 (TPV). */
+const PURGE_STAFF_NAMES = new Set(['juan', 'juan pablo'])
+
+function isPurgedStaffUser(u) {
+  if (!u || SEED_USER_IDS.has(String(u.id))) return false
+  const n = String(u.name || '')
+    .trim()
+    .toLowerCase()
+  return PURGE_STAFF_NAMES.has(n)
+}
+
+function withoutPurgedStaff(users) {
+  return (users || []).filter((u) => !isPurgedStaffUser(u))
+}
 /** Misma normalización que Total día (carta verifyEditPin): espacios, comillas, solo dígitos. */
 function normalizeAdminPin(p) {
   let s = String(p ?? '')
@@ -38,10 +53,9 @@ function readEnvAdminPin(name) {
  * PIN admin para «Nuevo usuario» / monitor / Total día (confirmación).
  * Preferir CREATE_USER_PIN o CARTA_EDIT_PIN en Vercel; fallback 2908 para no tumbar prod.
  */
+/** PIN obligatorio para dar de alta usuario TPV (gate «No apareces»). */
 const CREATE_USER_PIN =
-  readEnvAdminPin('CREATE_USER_PIN') ||
-  readEnvAdminPin('CARTA_EDIT_PIN') ||
-  '2908'
+  readEnvAdminPin('CREATE_USER_PIN') || '3212'
 
 /** Si en Vercel los dos env difieren, ambos deben valer (como verifyEditPin en carta). */
 const ADMIN_PINS_ACCEPTED = new Set(
@@ -50,6 +64,7 @@ const ADMIN_PINS_ACCEPTED = new Set(
     readEnvAdminPin('CREATE_USER_PIN'),
     readEnvAdminPin('CARTA_EDIT_PIN'),
     '2908',
+    '3212',
   ].filter(Boolean),
 )
 
@@ -58,7 +73,11 @@ const ADMIN_PIN_REJECT_MSG =
 
 function isAdminPinError(msg) {
   const m = String(msg || '')
-  return /^PIN incorrecto$/i.test(m) || /^PIN de encargado incorrecto/i.test(m)
+  return (
+    /^PIN incorrecto$/i.test(m) ||
+    /^PIN de encargado incorrecto/i.test(m) ||
+    /^PIN de creación incorrecto/i.test(m)
+  )
 }
 /**
  * PIN compartido del hub (Gestión interna / cocina) — independiente del primer acceso TPV.
@@ -193,9 +212,9 @@ function mergeSeedWithExisting(existingUsers) {
       }
       continue
     }
-    if (!SEED_USER_IDS.has(id)) byId.set(id, row)
+    if (!SEED_USER_IDS.has(id) && !isPurgedStaffUser(row)) byId.set(id, row)
   }
-  return [...byId.values()]
+  return withoutPurgedStaff([...byId.values()])
 }
 
 /** Memoria local si no hay Supabase (tests / boot sin env). */
@@ -227,7 +246,9 @@ async function loadUsersStore() {
     return seeded
   }
   if (normalized.storeVersion < USERS_STORE_VERSION) {
-    const mergedUsers = mergeSeedWithExisting(normalized.users)
+    const mergedUsers = withoutPurgedStaff(
+      mergeSeedWithExisting(withoutPurgedStaff(normalized.users)),
+    )
     const migrated = {
       ...normalized,
       users: mergedUsers,
@@ -373,6 +394,13 @@ function gateUsers(store) {
 }
 
 /** Admin = mismos PIN que Total día / editar carta o PIN real bootstrap (tras primer acceso). */
+/** Solo PIN de creación (3212 por defecto), no PIN personal de Lore/Sebas. */
+async function createUserPinOk(pin) {
+  const p = normalizeAdminPin(pin)
+  if (!p) return false
+  return p === CREATE_USER_PIN
+}
+
 async function adminPinOk(pin) {
   const p = normalizeAdminPin(pin)
   if (!p) return false
@@ -441,14 +469,17 @@ function slugUserId(name) {
  * Alta / primer acceso unificado: nombre + PIN (sin admin).
  * Si el nombre ya existe sin PIN (semilla), asigna el PIN.
  */
-async function registerUser(name, userPin) {
+async function registerUser(name, userPin, createPin) {
+  if (!(await createUserPinOk(createPin))) {
+    throw new Error('PIN de creación incorrecto. Necesitas el PIN 3212.')
+  }
   return upsertUserWithPin(name, userPin)
 }
 
-/** Misma lógica; encargado/script con PIN admin. */
-async function createUser(name, adminPin, userPin) {
-  if (!(await adminPinOk(adminPin))) {
-    throw new Error(ADMIN_PIN_REJECT_MSG)
+/** Misma lógica; encargado/script con PIN de creación. */
+async function createUser(name, createPin, userPin) {
+  if (!(await createUserPinOk(createPin))) {
+    throw new Error('PIN de creación incorrecto. Necesitas el PIN 3212.')
   }
   return upsertUserWithPin(name, userPin)
 }
@@ -499,10 +530,7 @@ async function upsertUserWithPin(name, userPin) {
  * Borra un usuario staff (no semilla). Requiere PIN admin.
  * Si tenía PIN, desaparece del login; si no, del primer acceso.
  */
-async function deleteUser(userId, adminPin) {
-  if (!(await adminPinOk(adminPin))) {
-    throw new Error(ADMIN_PIN_REJECT_MSG)
-  }
+async function deleteUserById(userId) {
   const id = String(userId || '').trim()
   if (!id) throw new Error('Usuario no encontrado')
   if (SEED_USER_IDS.has(id)) {
@@ -516,11 +544,32 @@ async function deleteUser(userId, adminPin) {
   return publicUser(removed)
 }
 
+/** Scripts / legacy: exige PIN admin. En TPV usar deleteUserById tras validar Sebas. */
+async function deleteUser(userId, adminPin) {
+  if (!(await adminPinOk(adminPin))) {
+    throw new Error(ADMIN_PIN_REJECT_MSG)
+  }
+  return deleteUserById(userId)
+}
+
 async function deleteUserByName(name, adminPin) {
   const store = await loadUsersStore()
   const u = findByName(store, name)
   if (!u) throw new Error('Usuario no encontrado')
   return deleteUser(u.id, adminPin)
+}
+
+async function deleteUserByNameId(name) {
+  const store = await loadUsersStore()
+  const u = findByName(store, name)
+  if (!u) throw new Error('Usuario no encontrado')
+  return deleteUserById(u.id)
+}
+
+const SEBAS_USER_ID = 'u-sebas'
+
+function isSebasUser(user) {
+  return Boolean(user && String(user.id || '') === SEBAS_USER_ID)
 }
 
 function hubAccessPins() {
@@ -625,7 +674,13 @@ module.exports = {
   createUser,
   registerUser,
   deleteUser,
+  deleteUserById,
   deleteUserByName,
+  deleteUserByNameId,
+  createUserPinOk,
+  isSebasUser,
+  SEBAS_USER_ID,
+  PURGE_STAFF_NAMES,
   findByName,
   authenticatePin,
   authenticateUserPin,

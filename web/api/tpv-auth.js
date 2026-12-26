@@ -38,7 +38,9 @@ const {
   createUser,
   registerUser,
   deleteUser,
-  deleteUserByName,
+  deleteUserById,
+  deleteUserByNameId,
+  isSebasUser,
   authenticatePin,
   authenticateUserPin,
   allowTpvLogin,
@@ -331,11 +333,14 @@ module.exports = async function handler(req, res) {
           if (userPin !== pin2) {
             return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
           }
+          const createPin = String(
+            body.adminPin || body.createPin || '',
+          ).trim()
           const isAdminCreate =
-            action === 'createUser' && String(body.adminPin || '').trim()
+            action === 'createUser' && createPin
           const user = isAdminCreate
-            ? await createUser(body.name, body.adminPin, userPin)
-            : await registerUser(body.name, userPin)
+            ? await createUser(body.name, createPin, userPin)
+            : await registerUser(body.name, userPin, createPin)
           const allowed = await allowTpvLogin(user)
           if (isAdminCreate && allowed) {
             await issueSession(res, user)
@@ -373,15 +378,32 @@ module.exports = async function handler(req, res) {
 
       if (action === 'deleteUser') {
         if (pinRateLimited(req, res)) return
+        const sessionUser = getSessionUser(req)
+        if (!isSebasUser(sessionUser)) {
+          return json(res, 403, {
+            ok: false,
+            error: 'Solo Sebas puede borrar usuarios del TPV',
+          })
+        }
+        const sebasPin = String(
+          body.sebasPin || body.adminPin || body.pin || '',
+        ).trim()
         try {
+          if (!sebasPin) {
+            return json(res, 400, { ok: false, error: 'Introduce tu PIN de Sebas' })
+          }
+          const sebasAuth = await authenticateUserPin('u-sebas', sebasPin)
+          if (!sebasAuth) {
+            return json(res, 401, { ok: false, error: 'PIN de Sebas incorrecto' })
+          }
           const user = body.userId
-            ? await deleteUser(body.userId, body.adminPin)
-            : await deleteUserByName(body.name, body.adminPin)
-          auditLoginSafe('delete_user', user, 'baja manual')
+            ? await deleteUserById(body.userId)
+            : await deleteUserByNameId(body.name)
+          auditLoginSafe('delete_user', user, 'baja Sebas')
           return json(res, 200, { ok: true, action: 'deleteUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
-          const status = isAdminPinError(msg) ? 401 : 400
+          const status = msg.includes('incorrecto') ? 401 : 400
           return json(res, status, { ok: false, error: msg })
         }
       }
