@@ -14,7 +14,9 @@ const {
   createUser,
   registerUser,
   deleteUser,
+  deleteUserById,
   deleteUserByName,
+  createUserPinOk,
   mergeSeedWithExisting,
   pendingUsers,
   gateUsers,
@@ -29,8 +31,11 @@ const {
 
 assert.ok(hashPin('2908').length === 64, 'hash length')
 assert.strictEqual(HUB_ACCESS_PIN, '0912', 'hub interno')
+assert.strictEqual(CREATE_USER_PIN, '3212', 'PIN creación por defecto')
 
 async function main() {
+  assert.ok(await createUserPinOk('3212'))
+  assert.ok(!(await createUserPinOk('2908')))
   const store = await loadUsersStore()
   assert.ok(store.storeVersion >= USERS_STORE_VERSION, 'store version')
   assert.ok(store.sessionEpoch > 0, 'session epoch')
@@ -96,19 +101,32 @@ async function main() {
       pinHash: '',
       pinSet: false,
     },
+    {
+      id: 'u-custom-keep',
+      name: 'PacoExtra',
+      role: 'staff',
+      pinHash: '',
+      pinSet: false,
+    },
   ])
-  assert.ok(migrated.some((u) => u.id === 'u-juan-test'), 'migrate conserva custom')
+  assert.ok(!migrated.some((u) => u.name === 'Juan'), 'purge Juan')
+  assert.ok(migrated.some((u) => u.id === 'u-custom-keep'), 'migrate conserva custom')
   assert.ok(migrated.some((u) => u.id === 'u-tpv-fisico'), 'migrate conserva seed')
 
-  const neu = await registerUser('NuevaReg', '5555')
+  const neu = await registerUser('NuevaReg', '5555', CREATE_USER_PIN)
   assert.ok(neu && neu.name === 'NuevaReg')
   assert.ok(await authenticateUserPin(neu.id, '5555'))
   const neuAdmin = await createUser('Nueva', CREATE_USER_PIN, '5566')
   assert.strictEqual(neuAdmin.pinSet, true, 'alta admin con PIN')
   await assert.rejects(
-    () => registerUser('Otra', '12'),
+    () => registerUser('Otra', '12', CREATE_USER_PIN),
     /4 dígitos/,
     'registerUser exige PIN',
+  )
+  await assert.rejects(
+    () => registerUser('SinPin', '3333', '0000'),
+    /creación incorrecto/,
+    'registerUser exige PIN 3212',
   )
   assert.ok(isBootstrapUser(fisico) && isBootstrapUser(sebas) && !isBootstrapUser(ali))
   assert.ok((await getSessionEpoch()) > 0)
@@ -128,7 +146,7 @@ async function main() {
   )
 
   const juan = await createUser('JuanTest', CREATE_USER_PIN, '7777')
-  const del = await deleteUser(juan.id, CREATE_USER_PIN)
+  const del = await deleteUserById(juan.id)
   assert.strictEqual(del.name, 'JuanTest')
   assert.ok(
     !(await loadUsersStore()).users.some((u) => u.id === juan.id),

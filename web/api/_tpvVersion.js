@@ -9,7 +9,7 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-26-reservas-sync-fix'
+const required = '2026-12-26-tpv-pin3212-sebas'
 const message = 'Actualiza — usuarios TPV: quitar y crear de nuevo'
 
 function forceInfo() {
