@@ -4,6 +4,9 @@
   "description": "Ecosistema Casa Torino (web + TPV + cocina + reservas + erp)",
   "scripts": {
     "assert:light": "bash web/scripts/assert-light-theme.sh",
-    "deploy:web": "bash web/scripts/deploy-web.sh"
+    "deploy:web": "bash web/scripts/deploy-web.sh",
+    "eval:web": "bash web/scripts/run-eval-suite.sh",
+    "eval:reservas": "cd reservas && npm run lint && npm run build",
+    "eval:erp": "cd erp && npm run lint && npm run build"
   }
 }
