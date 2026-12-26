@@ -1,0 +1,12 @@
+---
+description: Lecciones aprendidas en este repo (EVITAR/HACER); append-only
+alwaysApply: true
+---
+
+# Lecciones del repositorio
+
+Anade una linea cuando el protocolo de calidad detecte una trampa recurrente. Formato:
+
+`- EVITAR: … -> HACER: …`
+
+(ninguna entrada todavia)
