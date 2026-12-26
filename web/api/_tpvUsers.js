@@ -17,7 +17,7 @@ const JORNADA_KEY = 'jornada'
  * Subir esto fuerza reseedar usuarios + nuevo sessionEpoch
  * (invalida cookies; NO toca mesas/jornada/cocina).
  */
-const USERS_STORE_VERSION = 9
+const USERS_STORE_VERSION = 10
 
 /** Staff a eliminar en migración v9 (TPV). */
 const PURGE_STAFF_NAMES = new Set(['juan', 'juan pablo'])

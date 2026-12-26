@@ -3953,7 +3953,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-26-tpv-pin3212-sebas'
+      const TPV_CLIENT_VERSION = '2026-12-26-tpv-kick-sessions'
       const TPV_SEED_USER_IDS = new Set([
         'u-tpv-fisico',
         'u-lore',
@@ -4028,6 +4028,7 @@
       $('tpvForceBtn')?.addEventListener('click', async () => {
         const required =
           window.__casaTorinoTpvForceRequired || TPV_CLIENT_VERSION
+        await clearServerTpvSession()
         try {
           localStorage.setItem(TPV_ACK_KEY, String(required))
         } catch {}
@@ -4830,7 +4831,21 @@
       document.addEventListener('touchstart', () => { unlockTpvAudio() }, { passive: true })
 
       paintPinDots()
+      async function clearServerTpvSession() {
+        try {
+          await fetch('/api/tpv-auth', {
+            method: 'DELETE',
+            credentials: 'same-origin',
+            cache: 'no-store',
+          })
+        } catch {}
+        try {
+          sessionStorage.removeItem(AUTH_KEY)
+        } catch {}
+      }
+
       function lockTpvForPin(msg) {
+        void clearServerTpvSession()
         markTpvUiUnlocked(false)
         document.body.classList.add('tpv-locked')
         const gate = $('gate')
@@ -4851,6 +4866,7 @@
       // La cookie sigue valiendo para APIs tras el login; el gate siempre pide PIN.
       async function tryResumeSession() {
         markTpvUiUnlocked(false)
+        await clearServerTpvSession()
         return false
       }
 
