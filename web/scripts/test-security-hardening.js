@@ -98,7 +98,7 @@ process.env.TPV_PIN = process.env.TPV_PIN || '9999'
 delete require.cache[require.resolve('../api/_tpvUsers')]
 const users = require('../api/_tpvUsers')
 assert.strictEqual(users.HUB_ACCESS_PIN, '0912')
-assert.strictEqual(users.CREATE_USER_PIN, '2908')
+assert.strictEqual(users.CREATE_USER_PIN, '3212')
 assert.ok(!require('../api/_tpvAudit').ADMIN_PIN)
 
 // getSupabaseKeyRole: JWT payload + prefijos sb_*

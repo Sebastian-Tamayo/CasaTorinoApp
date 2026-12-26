@@ -9,4 +9,4 @@ Anade una linea cuando el protocolo de calidad detecte una trampa recurrente. Fo
 
 `- EVITAR: … -> HACER: …`
 
-(ninguna entrada todavia)
+- EVITAR: dejar `test-security-hardening.js` con PIN 2908 tras cambiar `CREATE_USER_PIN` a 3212 -> HACER: alinear el assert del fallback con `_tpvUsers.js` y correr `bash web/scripts/run-eval-suite.sh`.
