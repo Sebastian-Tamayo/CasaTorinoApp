@@ -624,7 +624,7 @@ try {
   assert.ok(html.includes('abajo a la IZQUIERDA'))
   assert.ok(html.includes('gateCreatePin2'))
   assert.ok(auth.includes('entered: true') && auth.includes('entered: false'))
-  assert.ok(users.includes('USERS_STORE_VERSION = 9') || /USERS_STORE_VERSION\s*=\s*9/.test(users))
+  assert.ok(users.includes('USERS_STORE_VERSION = 10') || /USERS_STORE_VERSION\s*=\s*10/.test(users))
   assert.ok(html.includes('btnTpvStaffDelete'))
   assert.ok(html.includes('adminPin: createPin') || html.includes('adminPin: createPin'))
   // Nadie entra directo por cookie
