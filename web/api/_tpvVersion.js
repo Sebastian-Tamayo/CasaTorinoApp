@@ -9,8 +9,17 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-27-tpv-pwa-actualizar'
-const message = 'Actualiza — PWA TPV: pulsa Actualizar en la app'
+/** Versión de despliegue única: la que ya tienen las apps instaladas del equipo. */
+const required = '2026-12-27-tpv-gestion-usuarios-sebas'
+const message =
+  'Actualiza para seguir. En la app instalada: pulsa Actualizar (no hace falta reinstalar).'
+
+/** Durante el rollout: no cortar mutaciones con 426 a quien ya pasó por estos builds. */
+const ROLLOUT_ACCEPTED = new Set([
+  required,
+  '2026-12-27-tpv-mgmt-form-nombre',
+  '2026-12-27-tpv-pwa-actualizar',
+])
 
 function forceInfo() {
   return { required, message }
@@ -27,7 +36,7 @@ function clientVersionOk(req) {
   const v = String(
     (req && req.headers && req.headers['x-tpv-client-version']) || '',
   ).trim()
-  return Boolean(v && v === required)
+  return Boolean(v && (v === required || ROLLOUT_ACCEPTED.has(v)))
 }
 
 /** Solo mutaciones (POST): sin versión correcta → 426 */
@@ -47,4 +56,5 @@ module.exports = {
   forcePayload,
   clientVersionOk,
   rejectIfClientOutdated,
+  ROLLOUT_ACCEPTED,
 }
