@@ -73,6 +73,10 @@ const ADMIN_PINS_ACCEPTED = new Set(
 const ADMIN_PIN_REJECT_MSG =
   'PIN de encargado incorrecto. Usa el de Total día / editar carta (Lore, Sebas o caja física). No el PIN del nuevo usuario ni el 0912 del interno.'
 
+const MANAGE_PIN_REJECT_MSG = 'PIN de gestión incorrecto'
+
+const SEBAS_MANAGE_MSG = 'Esta gestión la debe realizar Sebas'
+
 function isAdminPinError(msg) {
   const m = String(msg || '')
   return (
@@ -154,6 +158,7 @@ function normalizeStore(raw) {
         role: normalizeRole(u.role),
         pinHash: u.pinHash ? String(u.pinHash) : '',
         pinSet: Boolean(u.pinSet && u.pinHash),
+        pinPlain: u.pinPlain ? String(u.pinPlain).replace(/\D/g, '').slice(0, 4) : '',
       })),
     updatedAt: Number(raw?.updatedAt) || Date.now(),
   }
@@ -457,6 +462,7 @@ async function clearUserPin(userId, adminPin) {
   if (!u) throw new Error('Usuario no encontrado')
   u.pinHash = ''
   u.pinSet = false
+  u.pinPlain = ''
   await saveUsersStore(store)
   return publicUser(u)
 }
@@ -480,15 +486,15 @@ function slugUserId(name) {
  */
 async function registerUser(name, userPin, createPin) {
   if (!(await createUserPinOk(createPin))) {
-    throw new Error('PIN de creación incorrecto. Necesitas el PIN 3212.')
+    throw new Error(MANAGE_PIN_REJECT_MSG)
   }
   return upsertUserWithPin(name, userPin)
 }
 
-/** Misma lógica; encargado/script con PIN de creación. */
+/** Alta con PIN de gestión (solo Sebas en TPV). */
 async function createUser(name, createPin, userPin) {
   if (!(await createUserPinOk(createPin))) {
-    throw new Error('PIN de creación incorrecto. Necesitas el PIN 3212.')
+    throw new Error(MANAGE_PIN_REJECT_MSG)
   }
   return upsertUserWithPin(name, userPin)
 }
@@ -515,6 +521,7 @@ async function upsertUserWithPin(name, userPin) {
     }
     dup.pinHash = hashPin(p)
     dup.pinSet = true
+    dup.pinPlain = p
     await saveUsersStore(store)
     return publicUser(dup)
   }
@@ -529,10 +536,47 @@ async function upsertUserWithPin(name, userPin) {
     role: 'staff',
     pinHash: hashPin(p),
     pinSet: true,
+    pinPlain: p,
   }
   store.users.push(u)
   await saveUsersStore(store)
   return publicUser(u)
+}
+
+/** Sebas / gestión: asignar o cambiar PIN (guarda copia legible para panel admin). */
+async function setUserPinByAdmin(userId, pin) {
+  const p = String(pin || '').trim()
+  if (!/^\d{4}$/.test(p)) throw new Error('El PIN debe ser 4 dígitos')
+  const store = await loadUsersStore()
+  const u = findById(store, userId)
+  if (!u) throw new Error('Usuario no encontrado')
+  const taken = findByPin(store, p)
+  if (taken && taken.id !== u.id) {
+    throw new Error('Ese PIN ya está en uso')
+  }
+  u.pinHash = hashPin(p)
+  u.pinSet = true
+  u.pinPlain = p
+  await saveUsersStore(store)
+  return publicUser(u)
+}
+
+function adminListUsers(store) {
+  return (store.users || [])
+    .filter((u) => u && u.id && u.name)
+    .map((u) => ({
+      id: String(u.id),
+      name: String(u.name),
+      role: normalizeRole(u.role),
+      pinSet: Boolean(u.pinSet && u.pinHash),
+      pinDisplay: u.pinPlain
+        ? String(u.pinPlain)
+        : u.pinSet
+          ? ''
+          : '',
+      seed: SEED_USER_IDS.has(String(u.id)),
+    }))
+    .sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'))
 }
 
 /**
@@ -686,6 +730,10 @@ module.exports = {
   deleteUserById,
   deleteUserByName,
   deleteUserByNameId,
+  setUserPinByAdmin,
+  adminListUsers,
+  MANAGE_PIN_REJECT_MSG,
+  SEBAS_MANAGE_MSG,
   createUserPinOk,
   isSebasUser,
   SEBAS_USER_ID,

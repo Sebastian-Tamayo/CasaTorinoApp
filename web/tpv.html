@@ -3160,30 +3160,6 @@
           <button type="button" class="ghost" data-k="ok">Entrar</button>
         </div>
       </div>
-      <div class="gate-panel" id="gateCreateUser" hidden>
-        <label>¿Ya estás en el equipo? (sin PIN aún)
-          <select id="gateRegisterPick" aria-label="Nombre del equipo sin PIN">
-            <option value="">— Nombre nuevo —</option>
-          </select>
-        </label>
-        <label>Tu nombre
-          <input id="gateCreateName" type="text" maxlength="40" autocomplete="name" />
-        </label>
-        <label>Elige tu PIN (4 dígitos)
-          <input id="gateCreatePin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-        </label>
-        <label>Repite el PIN
-          <input id="gateCreatePin2" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password" />
-        </label>
-        <p style="margin:.35rem 0 0;font-size:.85rem;color:var(--muted);font-weight:600">
-          Paso 1 de 2. Para guardar te pediremos el PIN de creación <strong>3212</strong>.
-        </p>
-        <p class="gate-create-hint" id="gateCreateExists" hidden></p>
-        <div class="gate-panel-actions">
-          <button type="button" class="cancel" id="gateCreateCancel">Volver</button>
-          <button type="button" class="ok" id="gateCreateSave">Continuar</button>
-        </div>
-      </div>
       <div class="gate-err" id="gateErr" aria-live="polite"></div>
       <a class="gate-back" href="interno.html"><i class="fa-solid fa-arrow-left"></i> Volver</a>
     </div>
@@ -3256,7 +3232,7 @@
           <span class="notes-badge" id="menuCupoBadge" hidden>0</span>
         </button>
         <button class="btn-j fichaje" id="btnFichaje" type="button" aria-label="Fichar" title="Fichar"><i class="fa-solid fa-fingerprint"></i></button>
-        <button class="btn-j staff-del" id="btnTpvStaffDelete" type="button" hidden title="Borrar usuarios TPV (solo Sebas)"><i class="fa-solid fa-user-minus"></i> Usuarios</button>
+        <button class="btn-j staff-del" id="btnTpvUserMgmt" type="button" title="Gestión de usuarios TPV"><i class="fa-solid fa-users-gear"></i> Usuarios</button>
         <button class="btn-j shift-notes" id="btnShiftNotes" type="button" title="Notas de turno">
           <i class="fa-solid fa-clipboard-list"></i> Notas
           <span class="notes-badge" id="shiftNotesBadge" hidden>0</span>
@@ -3711,17 +3687,53 @@
     </div>
   </div>
 
-  <div class="jornada-modal" id="tpvStaffDeleteModal" hidden role="dialog" aria-modal="true" aria-labelledby="tpvStaffDeleteTitle">
-    <div class="jornada-card">
+  <div class="jornada-modal" id="tpvUserMgmtModal" hidden role="dialog" aria-modal="true" aria-labelledby="tpvUserMgmtTitle">
+    <div class="jornada-card" style="max-width:min(520px,96vw)">
       <div class="jornada-card-h">
-        <button type="button" class="btn-modal-back" id="tpvStaffDeleteClose" aria-label="Cerrar">
+        <button type="button" class="btn-modal-back" id="tpvUserMgmtClose" aria-label="Cerrar">
           <i class="fa-solid fa-xmark"></i> Cerrar
         </button>
-        <h3 id="tpvStaffDeleteTitle">Borrar usuarios TPV</h3>
+        <h3 id="tpvUserMgmtTitle">Gestión de usuarios</h3>
       </div>
-      <p class="sub">Solo staff añadido manualmente. El sistema (Lore, Sebas, equipo base) no se puede borrar.</p>
-      <div class="shift-notes-list" id="tpvStaffDeleteList" aria-live="polite"></div>
-      <p class="shift-notes-empty" id="tpvStaffDeleteEmpty" hidden>No hay usuarios extra que borrar.</p>
+      <p class="sub" id="tpvUserMgmtHint">Esta gestión la debe realizar Sebas.</p>
+      <label id="tpvUserMgmtLock" hidden>PIN de gestión
+        <div class="gate-dots" id="tpvMgmtDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="gate-pad" id="tpvMgmtPad">
+          <button type="button" data-k="1">1</button>
+          <button type="button" data-k="2">2</button>
+          <button type="button" data-k="3">3</button>
+          <button type="button" data-k="4">4</button>
+          <button type="button" data-k="5">5</button>
+          <button type="button" data-k="6">6</button>
+          <button type="button" data-k="7">7</button>
+          <button type="button" data-k="8">8</button>
+          <button type="button" data-k="9">9</button>
+          <button type="button" class="ghost" data-k="clear">Borrar</button>
+          <button type="button" data-k="0">0</button>
+          <button type="button" class="ghost" data-k="ok">OK</button>
+        </div>
+      </label>
+      <p class="gate-err" id="tpvUserMgmtErr" aria-live="polite"></p>
+      <div id="tpvUserMgmtBody" hidden>
+        <div class="shift-notes-list" id="tpvUserMgmtList" aria-live="polite"></div>
+        <input type="hidden" id="tpvMgmtEditId" value="" />
+        <h4 style="margin:1rem 0 .35rem;font-size:.92rem">Alta o cambio de PIN</h4>
+        <label>Persona sin PIN aún
+          <select id="tpvMgmtPendingPick">
+            <option value="">— Nombre nuevo —</option>
+          </select>
+        </label>
+        <label>Nombre
+          <input id="tpvMgmtName" type="text" maxlength="40" autocomplete="name" />
+        </label>
+        <label>PIN (4 dígitos)
+          <input id="tpvMgmtUserPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
+        </label>
+        <label>Repetir PIN
+          <input id="tpvMgmtUserPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
+        </label>
+        <button type="button" class="btn-j start" id="tpvMgmtSaveUser" style="margin-top:.5rem"><i class="fa-solid fa-user-plus"></i> Guardar usuario / PIN</button>
+      </div>
     </div>
   </div>
 
@@ -3953,7 +3965,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-26-tpv-kick-all-keep-users'
+      const TPV_CLIENT_VERSION = '2026-12-27-tpv-gestion-usuarios-sebas'
       const TPV_SEED_USER_IDS = new Set([
         'u-tpv-fisico',
         'u-lore',
@@ -4225,9 +4237,11 @@
       let tpvSwitchTarget = null
       let tpvSwitchPinBuf = ''
       let tpvUserSelectLock = false
-      /** null | 'switch' | 'createConfirm' */
       let tpvPinPromptMode = null
       let tpvPinPromptResolve = null
+      let tpvMgmtPinBuf = ''
+      /** PIN de gestión validado en esta sesión del modal (no se muestra). */
+      let tpvMgmtPinCached = ''
 
       function markTpvUiUnlocked(on) {
         try {
@@ -4284,7 +4298,6 @@
           })
           const data = await r.json().catch(() => ({}))
           if (!r.ok || !data.ok) return
-          // Solo quienes ya tienen PIN (se han logado / primer acceso)
           tpvUsersCache = (Array.isArray(data.users) ? data.users : []).filter(
             (u) => u && u.id && u.name && u.pinSet,
           )
@@ -4316,67 +4329,24 @@
         paintSwitchDots()
         if ($('tpvSwitchErr')) $('tpvSwitchErr').textContent = ''
         if (restore) paintTpvUserSelect(tpvSessionUser)
-        if (
-          (mode === 'createConfirm' || mode === 'sebasDeleteConfirm') &&
-          typeof resolve === 'function'
-        ) {
-          resolve(restore ? null : String(pinSnap || '').trim())
-        }
       }
 
-      function openSwitchGate(user, opts) {
-        const mode = opts?.mode || 'switch'
-        tpvPinPromptMode = mode
-        if (mode !== 'createConfirm' && mode !== 'sebasDeleteConfirm') {
-          tpvPinPromptResolve = null
-        }
+      function openSwitchGate(user) {
+        tpvPinPromptMode = 'switch'
+        tpvPinPromptResolve = null
         tpvSwitchTarget = user || null
         tpvSwitchPinBuf = ''
         paintSwitchDots()
-        if ($('tpvSwitchTitle')) {
-          $('tpvSwitchTitle').textContent =
-            mode === 'createConfirm'
-              ? 'PIN de creación'
-              : mode === 'sebasDeleteConfirm'
-                ? 'Confirmar Sebas'
-                : user?.name || 'Usuario'
-        }
+        if ($('tpvSwitchTitle')) $('tpvSwitchTitle').textContent = user?.name || 'Usuario'
         if ($('tpvSwitchSub')) {
-          $('tpvSwitchSub').textContent =
-            mode === 'createConfirm'
-              ? 'Introduce el PIN 3212 para dar de alta el usuario.'
-              : mode === 'sebasDeleteConfirm'
-                ? 'Introduce tu PIN personal de Sebas para borrar.'
-                : `Introduce el PIN de ${user?.name || 'este usuario'}`
+          $('tpvSwitchSub').textContent = `Introduce el PIN de ${user?.name || 'este usuario'}`
         }
         if ($('tpvSwitchErr')) $('tpvSwitchErr').textContent = ''
         const gate = $('tpvSwitchGate')
         if (gate) gate.hidden = false
       }
 
-      function requestCreateConfirmPin() {
-        return new Promise((resolve) => {
-          tpvPinPromptResolve = resolve
-          openSwitchGate({ id: '__confirm__', name: 'Confirmar' }, { mode: 'createConfirm' })
-        })
-      }
-
-      function requestSebasDeletePin() {
-        return new Promise((resolve) => {
-          tpvPinPromptResolve = resolve
-          openSwitchGate({ id: 'u-sebas', name: 'Sebas' }, { mode: 'sebasDeleteConfirm' })
-        })
-      }
-
       async function trySwitchUser() {
-        if (
-          tpvPinPromptMode === 'createConfirm' ||
-          tpvPinPromptMode === 'sebasDeleteConfirm'
-        ) {
-          if (tpvSwitchPinBuf.length < 4) return
-          closeSwitchGate(false)
-          return
-        }
         if (!tpvSwitchTarget || tpvSwitchPinBuf.length < 4) return
         const pin = tpvSwitchPinBuf
         try {
@@ -4429,68 +4399,180 @@
         if (tpvSwitchPinBuf.length === 4) void trySwitchUser()
       }
 
-      function paintSebasStaffTools() {
-        const btn = $('btnTpvStaffDelete')
-        if (!btn) return
-        const show = String(tpvSessionUser?.id || '') === 'u-sebas'
-        btn.hidden = !show
+      function paintMgmtDots() {
+        const dots = $('tpvMgmtDots')
+        if (!dots) return
+        const n = tpvMgmtPinBuf.length
+        ;[...dots.querySelectorAll('i')].forEach((el, i) => {
+          el.classList.toggle('on', i < n)
+        })
       }
 
-      function closeSebasStaffDeleteModal() {
-        const m = $('tpvStaffDeleteModal')
+      function closeTpvUserMgmtModal() {
+        const m = $('tpvUserMgmtModal')
         if (m) m.hidden = true
+        tpvMgmtPinBuf = ''
+        tpvMgmtPinCached = ''
+        paintMgmtDots()
+        if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = ''
+        if ($('tpvUserMgmtBody')) $('tpvUserMgmtBody').hidden = true
+        if ($('tpvUserMgmtLock')) $('tpvUserMgmtLock').hidden = true
       }
 
-      async function renderSebasStaffDeleteList() {
-        const list = $('tpvStaffDeleteList')
-        const empty = $('tpvStaffDeleteEmpty')
-        if (!list) return
+      function resetTpvMgmtForm() {
+        if ($('tpvMgmtEditId')) $('tpvMgmtEditId').value = ''
+        if ($('tpvMgmtName')) $('tpvMgmtName').value = ''
+        if ($('tpvMgmtUserPin')) $('tpvMgmtUserPin').value = ''
+        if ($('tpvMgmtUserPin2')) $('tpvMgmtUserPin2').value = ''
+        if ($('tpvMgmtPendingPick')) $('tpvMgmtPendingPick').value = ''
+      }
+
+      async function loadTpvMgmtPendingPick() {
+        const sel = $('tpvMgmtPendingPick')
+        if (!sel || !tpvMgmtPinCached) return
+        try {
+          const r = await fetch('/api/tpv-auth', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'pendingUsers', managePin: tpvMgmtPinCached }),
+          })
+          const data = await r.json().catch(() => ({}))
+          const list = Array.isArray(data.users) ? data.users : []
+          sel.innerHTML =
+            '<option value="">— Nombre nuevo —</option>' +
+            list
+              .map(
+                (u) =>
+                  `<option value="${String(u.id).replace(/"/g, '')}">${String(u.name || '')
+                    .replace(/</g, '&lt;')}</option>`,
+              )
+              .join('')
+        } catch (err) {
+          console.warn('pendingUsers mgmt', err)
+        }
+      }
+
+      async function renderTpvUserMgmtList() {
+        const list = $('tpvUserMgmtList')
+        if (!list || !tpvMgmtPinCached) return
         list.innerHTML = ''
-        await refreshTpvUsersList()
-        const removable = tpvUsersCache.filter(
-          (u) => u && u.id && !TPV_SEED_USER_IDS.has(String(u.id)),
-        )
-        if (!removable.length) {
-          if (empty) empty.hidden = false
-          return
-        }
-        if (empty) empty.hidden = true
-        for (const u of removable.sort((a, b) =>
-          String(a.name).localeCompare(String(b.name), 'es'),
-        )) {
-          const row = document.createElement('div')
-          row.className = 'shift-notes-item'
-          row.style.display = 'flex'
-          row.style.alignItems = 'center'
-          row.style.justifyContent = 'space-between'
-          row.style.gap = '0.5rem'
-          const pinTag = u.pinSet ? '· PIN' : '· sin PIN'
-          row.innerHTML = `<strong>${String(u.name || '').replace(/</g, '&lt;')}</strong><span class="muted" style="font-size:.8rem">${pinTag}</span>`
-          const del = document.createElement('button')
-          del.type = 'button'
-          del.className = 'btn-j end'
-          del.style.padding = '0.35rem 0.65rem'
-          del.style.fontSize = '.78rem'
-          del.textContent = 'Borrar'
-          del.addEventListener('click', () => void deleteTpvStaffUser(u))
-          row.appendChild(del)
-          list.appendChild(row)
+        try {
+          const r = await fetch('/api/tpv-auth', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'listUsersAdmin', managePin: tpvMgmtPinCached }),
+          })
+          const data = await r.json().catch(() => ({}))
+          if (!r.ok || !data.ok) throw new Error(data.error || 'No se pudo cargar')
+          const rows = Array.isArray(data.users) ? data.users : []
+          for (const u of rows) {
+            const row = document.createElement('div')
+            row.className = 'shift-notes-item'
+            row.style.display = 'flex'
+            row.style.flexWrap = 'wrap'
+            row.style.alignItems = 'center'
+            row.style.justifyContent = 'space-between'
+            row.style.gap = '0.35rem'
+            const pinLbl = u.pinDisplay
+              ? `PIN ${String(u.pinDisplay)}`
+              : u.pinSet
+                ? 'PIN asignado'
+                : 'sin PIN'
+            const left = document.createElement('span')
+            left.innerHTML = `<strong>${String(u.name || '').replace(/</g, '&lt;')}</strong> <span class="muted" style="font-size:.8rem">${pinLbl}</span>`
+            row.appendChild(left)
+            const actions = document.createElement('div')
+            actions.style.display = 'flex'
+            actions.style.gap = '0.35rem'
+            const edit = document.createElement('button')
+            edit.type = 'button'
+            edit.className = 'btn-j edit-carta'
+            edit.style.fontSize = '.75rem'
+            edit.textContent = 'Cambiar PIN'
+            edit.addEventListener('click', () => {
+              if ($('tpvMgmtEditId')) $('tpvMgmtEditId').value = u.id
+              if ($('tpvMgmtName')) {
+                $('tpvMgmtName').value = u.name
+                $('tpvMgmtName').readOnly = true
+              }
+              if ($('tpvMgmtPendingPick')) $('tpvMgmtPendingPick').value = ''
+            })
+            actions.appendChild(edit)
+            if (!u.seed && !TPV_SEED_USER_IDS.has(String(u.id))) {
+              const del = document.createElement('button')
+              del.type = 'button'
+              del.className = 'btn-j end'
+              del.style.fontSize = '.75rem'
+              del.textContent = 'Borrar'
+              del.addEventListener('click', () => void deleteTpvMgmtUser(u))
+              actions.appendChild(del)
+            }
+            row.appendChild(actions)
+            list.appendChild(row)
+          }
+        } catch (err) {
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = err.message || 'Error'
         }
       }
 
-      async function deleteTpvStaffUser(user) {
-        if (!user?.id) return
-        if (String(tpvSessionUser?.id || '') !== 'u-sebas') {
-          showTpvToast('Solo Sebas puede borrar usuarios', true)
+      async function tryTpvMgmtUnlock() {
+        if (tpvMgmtPinBuf.length < 4) return
+        const pin = tpvMgmtPinBuf
+        try {
+          const r = await fetch('/api/tpv-auth', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'listUsersAdmin', managePin: pin }),
+          })
+          const data = await r.json().catch(() => ({}))
+          if (!r.ok || !data.ok) {
+            tpvMgmtPinBuf = ''
+            paintMgmtDots()
+            if ($('tpvUserMgmtErr')) {
+              $('tpvUserMgmtErr').textContent = data.error || 'PIN incorrecto'
+            }
+            return
+          }
+          tpvMgmtPinCached = pin
+          tpvMgmtPinBuf = ''
+          paintMgmtDots()
+          if ($('tpvUserMgmtLock')) $('tpvUserMgmtLock').hidden = true
+          if ($('tpvUserMgmtBody')) $('tpvUserMgmtBody').hidden = false
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = ''
+          resetTpvMgmtForm()
+          await loadTpvMgmtPendingPick()
+          await renderTpvUserMgmtList()
+        } catch (err) {
+          console.warn('mgmt unlock', err)
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = 'No se pudo validar'
+        }
+      }
+
+      function onMgmtPadKey(k) {
+        if (k === 'clear') {
+          tpvMgmtPinBuf = ''
+          paintMgmtDots()
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = ''
           return
         }
-        const ok = window.confirm(
-          `¿Borrar a «${user.name}» del TPV? Tendrá que crearse de nuevo con el PIN 3212.`,
-        )
-        if (!ok) return
-        const sebasPin = await requestSebasDeletePin()
-        if (!sebasPin) {
-          showTpvToast('Borrado cancelado', true)
+        if (k === 'ok') {
+          void tryTpvMgmtUnlock()
+          return
+        }
+        if (!/^\d$/.test(k) || tpvMgmtPinBuf.length >= 4) return
+        tpvMgmtPinBuf += k
+        paintMgmtDots()
+        if (tpvMgmtPinBuf.length === 4) void tryTpvMgmtUnlock()
+      }
+
+      async function deleteTpvMgmtUser(user) {
+        if (!user?.id || !tpvMgmtPinCached) return
+        if (
+          !window.confirm(`¿Borrar a «${user.name}» del TPV?`)
+        ) {
           return
         }
         try {
@@ -4501,32 +4583,110 @@
             body: JSON.stringify({
               action: 'deleteUser',
               userId: user.id,
-              sebasPin,
+              managePin: tpvMgmtPinCached,
             }),
           })
           const data = await r.json().catch(() => ({}))
-          if (!r.ok || !data.ok) {
-            throw new Error(data.error || 'No se pudo borrar')
-          }
+          if (!r.ok || !data.ok) throw new Error(data.error || 'No se pudo borrar')
           showTpvToast(`Usuario ${user.name} borrado`)
-          await renderSebasStaffDeleteList()
+          await renderTpvUserMgmtList()
+          await loadTpvMgmtPendingPick()
           void loadGateUsers()
+          void refreshTpvUsersList()
         } catch (err) {
           showTpvToast(err.message || 'Error al borrar', true)
         }
       }
 
-      function openSebasStaffDeleteModal() {
-        if (String(tpvSessionUser?.id || '') !== 'u-sebas') return
-        const m = $('tpvStaffDeleteModal')
-        if (m) m.hidden = false
-        void renderSebasStaffDeleteList()
+      async function saveTpvMgmtUser() {
+        if (!tpvMgmtPinCached) return
+        const editId = String($('tpvMgmtEditId')?.value || '').trim()
+        const pickId = String($('tpvMgmtPendingPick')?.value || '').trim()
+        let name = String($('tpvMgmtName')?.value || '').trim()
+        const userPin = String($('tpvMgmtUserPin')?.value || '').trim()
+        const userPin2 = String($('tpvMgmtUserPin2')?.value || '').trim()
+        if (userPin !== userPin2) {
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = 'Los PIN no coinciden'
+          return
+        }
+        if (!/^\d{4}$/.test(userPin)) {
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = 'PIN de 4 dígitos'
+          return
+        }
+        try {
+          let r
+          let data
+          if (editId || pickId) {
+            const userId = editId || pickId
+            r = await fetch('/api/tpv-auth', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'setPin',
+                userId,
+                pin: userPin,
+                pinConfirm: userPin2,
+                managePin: tpvMgmtPinCached,
+              }),
+            })
+            data = await r.json().catch(() => ({}))
+          } else {
+            if (!name) {
+              if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = 'Escribe un nombre'
+              return
+            }
+            r = await fetch('/api/tpv-auth', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'createUser',
+                name,
+                userPin,
+                userPinConfirm: userPin2,
+                managePin: tpvMgmtPinCached,
+              }),
+            })
+            data = await r.json().catch(() => ({}))
+          }
+          if (!r.ok || !data.ok) throw new Error(data.error || 'No se pudo guardar')
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = ''
+          showTpvToast('Usuario guardado')
+          resetTpvMgmtForm()
+          if ($('tpvMgmtName')) $('tpvMgmtName').readOnly = false
+          await renderTpvUserMgmtList()
+          await loadTpvMgmtPendingPick()
+          void loadGateUsers()
+          void refreshTpvUsersList()
+        } catch (err) {
+          if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = err.message || 'Error'
+        }
+      }
+
+      function openTpvUserMgmtModal() {
+        const m = $('tpvUserMgmtModal')
+        if (!m) return
+        m.hidden = false
+        tpvMgmtPinBuf = ''
+        tpvMgmtPinCached = ''
+        paintMgmtDots()
+        resetTpvMgmtForm()
+        if ($('tpvMgmtName')) $('tpvMgmtName').readOnly = false
+        if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = ''
+        if ($('tpvUserMgmtBody')) $('tpvUserMgmtBody').hidden = true
+        const isSebas = String(tpvSessionUser?.id || '') === 'u-sebas'
+        if ($('tpvUserMgmtLock')) $('tpvUserMgmtLock').hidden = !isSebas
+        if ($('tpvUserMgmtHint')) {
+          $('tpvUserMgmtHint').textContent = isSebas
+            ? 'Esta gestión la debe realizar Sebas. Introduce el PIN de gestión para continuar.'
+            : 'Esta gestión la debe realizar Sebas.'
+        }
       }
 
       function applySessionUser(user) {
         tpvSessionUser = user && user.id ? user : null
         paintTpvUserSelect(tpvSessionUser)
-        paintSebasStaffTools()
         try {
           if (tpvSessionUser) {
             window.CasaTorinoPlanoMesas?.setSessionWaiter?.(tpvSessionUser)
@@ -4542,24 +4702,10 @@
         }
       }
 
-      const GATE_REGISTER_VALUE = '__register__'
       let gateLoginSelectLock = false
 
-      function showGateMode(mode, opts) {
-        const login = $('gateLoginBlock')
-        const create = $('gateCreateUser')
-        const sub = $('gateSub')
-        if (login) login.hidden = mode !== 'login'
-        if (create) create.hidden = mode !== 'create'
-        if (mode !== 'create') resetGateCreateExistsUi()
-        if (sub) {
-          sub.textContent =
-            mode === 'create'
-              ? 'Paso 1: nombre y PIN — luego PIN de creación 3212'
-              : 'Paso 2: elige tu nombre e introduce tu PIN'
-        }
-        if ($('gateErr') && mode === 'create') $('gateErr').textContent = ''
-        if (mode === 'login') void loadGateUsers(opts?.preselectUserId)
+      function loadGateUsers(preselectUserId) {
+        void loadGateUsersAsync(preselectUserId)
       }
 
       async function unlockTpv(user) {
@@ -4569,7 +4715,7 @@
         document.body.classList.remove('tpv-locked')
         const gate = $('gate')
         if (gate) gate.hidden = true
-        showGateMode('login')
+        if ($('gateSub')) $('gateSub').textContent = 'Elige tu nombre e introduce tu PIN'
         unlockTpvAudio()
         void refreshTpvUsersList()
         if (!tpvStarted) {
@@ -4594,11 +4740,10 @@
 
       let gateUsersCache = []
 
-      async function loadGateUsers(preselectUserId) {
+      async function loadGateUsersAsync(preselectUserId) {
         const sel = $('gateLoginUser')
         if (!sel) return
         const prev = String(preselectUserId || sel.value || '')
-        const registerOpt = `<option value="${GATE_REGISTER_VALUE}">No apareces — nombre y PIN</option>`
         try {
           const r = await fetch('/api/tpv-auth', {
             method: 'POST',
@@ -4617,12 +4762,11 @@
               return String(a.name).localeCompare(String(b.name), 'es')
             })
           if (!withPin.length) {
-            gateLoginSelectLock = true
-            sel.innerHTML = registerOpt
-            sel.value = GATE_REGISTER_VALUE
-            gateLoginSelectLock = false
-            showGateMode('create')
-            void loadRegisterPicklist()
+            sel.innerHTML = '<option value="">— Sin usuarios con PIN —</option>'
+            if ($('gateErr')) {
+              $('gateErr').textContent =
+                'Aún no hay accesos. Sebas debe dar de alta desde Gestión de usuarios.'
+            }
             return
           }
           sel.innerHTML =
@@ -4634,9 +4778,8 @@
                     .replace(/&/g, '&amp;')
                     .replace(/</g, '&lt;')}</option>`,
               )
-              .join('') +
-            registerOpt
-          if (prev && prev !== GATE_REGISTER_VALUE && withPin.some((u) => u.id === prev)) {
+              .join('')
+          if (prev && withPin.some((u) => u.id === prev)) {
             sel.value = prev
           } else if (withPin.length === 1) {
             // Un solo usuario (TPV FÍSICO): ya seleccionado para solo poner el PIN
@@ -4674,123 +4817,6 @@
         } catch (err) {
           console.warn('[tpv-auth]', err)
           failPin('No se pudo validar el PIN')
-        }
-      }
-
-      function resetGateCreateExistsUi() {
-        const hint = $('gateCreateExists')
-        if (hint) {
-          hint.hidden = true
-          hint.textContent = ''
-        }
-      }
-
-      function showGateCreateExists(existing) {
-        const ex = existing && existing.id ? existing : null
-        const hint = $('gateCreateExists')
-        if (!ex || !hint) return
-        hint.hidden = false
-        hint.textContent = `«${ex.name}» ya tiene PIN — cancela y entra arriba con tu nombre.`
-      }
-
-      async function loadRegisterPicklist() {
-        const sel = $('gateRegisterPick')
-        if (!sel) return
-        try {
-          const r = await fetch('/api/tpv-auth', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'pendingUsers' }),
-          })
-          const data = await r.json().catch(() => ({}))
-          const list = (Array.isArray(data.users) ? data.users : []).slice().sort((a, b) => {
-            if (a.id === 'u-tpv-fisico') return -1
-            if (b.id === 'u-tpv-fisico') return 1
-            return String(a.name || '').localeCompare(String(b.name || ''), 'es')
-          })
-          sel.innerHTML =
-            '<option value="">— Nombre nuevo —</option>' +
-            list
-              .map(
-                (u) =>
-                  `<option value="${String(u.name || '').replace(/"/g, '')}">${String(u.name || '').replace(/</g, '&lt;')}</option>`,
-              )
-              .join('')
-        } catch (err) {
-          console.warn('pendingUsers', err)
-        }
-      }
-
-      async function createTpvUser() {
-        let name = String($('gateCreateName')?.value || '').trim()
-        if (!name) name = String($('gateRegisterPick')?.value || '').trim()
-        const userPin = String($('gateCreatePin')?.value || '').trim()
-        const userPin2 = String($('gateCreatePin2')?.value || '').trim()
-        if (!name) {
-          if ($('gateErr')) $('gateErr').textContent = 'Escribe un nombre'
-          return
-        }
-        if (!/^\d{4}$/.test(userPin)) {
-          if ($('gateErr')) $('gateErr').textContent = 'El PIN del usuario debe ser 4 dígitos'
-          return
-        }
-        if (userPin !== userPin2) {
-          if ($('gateErr')) $('gateErr').textContent = 'Los PIN no coinciden'
-          return
-        }
-        resetGateCreateExistsUi()
-        const createPin = await requestCreateConfirmPin()
-        if (!createPin) {
-          if ($('gateErr')) {
-            $('gateErr').textContent = 'Hace falta el PIN de creación 3212.'
-          }
-          return
-        }
-        try {
-          const r = await fetch('/api/tpv-auth', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'registerUser',
-              name,
-              userPin,
-              userPinConfirm: userPin2,
-              adminPin: createPin,
-            }),
-          })
-          const data = await r.json().catch(() => ({}))
-          if (!r.ok || !data.ok) {
-            if (r.status === 409 && data.existing?.id) {
-              showGateMode('login', { preselectUserId: data.existing.id })
-              if ($('gateErr')) {
-                $('gateErr').textContent =
-                  data.error || 'Ya tienes usuario — introduce tu PIN.'
-              }
-              return
-            }
-            if ($('gateErr')) {
-              $('gateErr').textContent = data.error || 'No se pudo crear'
-            }
-            return
-          }
-          if ($('gateCreateName')) $('gateCreateName').value = ''
-          if ($('gateCreatePin')) $('gateCreatePin').value = ''
-          if ($('gateCreatePin2')) $('gateCreatePin2').value = ''
-          if ($('gateRegisterPick')) $('gateRegisterPick').value = ''
-          if ($('gateErr')) $('gateErr').textContent = ''
-          resetGateCreateExistsUi()
-          const newId = String(data.user?.id || '').trim()
-          showGateMode('login', { preselectUserId: newId })
-          pinBuf = ''
-          paintPinDots()
-          if ($('gateErr')) {
-            $('gateErr').textContent = 'Listo. Tu nombre ya está seleccionado — introduce tu PIN.'
-          }
-        } catch (err) {
-          console.warn('registerUser', err)
-          if ($('gateErr')) $('gateErr').textContent = 'No se pudo crear el usuario'
         }
       }
 
@@ -4850,7 +4876,9 @@
         document.body.classList.add('tpv-locked')
         const gate = $('gate')
         if (gate) gate.hidden = false
-        showGateMode('login')
+        if ($('gateLoginBlock')) $('gateLoginBlock').hidden = false
+        if ($('gateSub')) $('gateSub').textContent = 'Elige tu nombre e introduce tu PIN'
+        void loadGateUsers()
         pinBuf = ''
         paintPinDots()
         applySessionUser(null)
@@ -4870,30 +4898,25 @@
         return false
       }
 
-      $('gateRegisterPick')?.addEventListener('change', () => {
-        const n = String($('gateRegisterPick')?.value || '').trim()
-        const inp = $('gateCreateName')
-        if (inp && n) inp.value = n
+      $('btnTpvUserMgmt')?.addEventListener('click', () => openTpvUserMgmtModal())
+      $('tpvUserMgmtClose')?.addEventListener('click', () => closeTpvUserMgmtModal())
+      $('tpvUserMgmtModal')?.addEventListener('click', (e) => {
+        if (e.target === $('tpvUserMgmtModal')) closeTpvUserMgmtModal()
       })
-      $('gateCreateCancel')?.addEventListener('click', () => showGateMode('login'))
-      $('gateCreateSave')?.addEventListener('click', () => void createTpvUser())
-      $('btnTpvStaffDelete')?.addEventListener('click', () => openSebasStaffDeleteModal())
-      $('tpvStaffDeleteClose')?.addEventListener('click', () => closeSebasStaffDeleteModal())
-      $('tpvStaffDeleteModal')?.addEventListener('click', (e) => {
-        if (e.target === $('tpvStaffDeleteModal')) closeSebasStaffDeleteModal()
+      $('tpvMgmtPad')?.addEventListener('click', (ev) => {
+        const btn = ev.target?.closest?.('button[data-k]')
+        if (!btn) return
+        onMgmtPadKey(btn.getAttribute('data-k') || '')
+      })
+      $('tpvMgmtSaveUser')?.addEventListener('click', () => void saveTpvMgmtUser())
+      $('tpvMgmtPendingPick')?.addEventListener('change', () => {
+        const id = String($('tpvMgmtPendingPick')?.value || '')
+        if (id && $('tpvMgmtEditId')) {
+          $('tpvMgmtEditId').value = id
+          if ($('tpvMgmtName')) $('tpvMgmtName').readOnly = true
+        }
       })
       $('gateLoginUser')?.addEventListener('change', () => {
-        if (gateLoginSelectLock) return
-        const val = String($('gateLoginUser')?.value || '')
-        if (val === GATE_REGISTER_VALUE) {
-          gateLoginSelectLock = true
-          if ($('gateLoginUser')) $('gateLoginUser').value = ''
-          gateLoginSelectLock = false
-          resetGateCreateExistsUi()
-          showGateMode('create')
-          void loadRegisterPicklist()
-          return
-        }
         pinBuf = ''
         paintPinDots()
         if ($('gateErr')) $('gateErr').textContent = ''

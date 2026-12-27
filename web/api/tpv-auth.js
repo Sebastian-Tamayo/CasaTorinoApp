@@ -50,6 +50,11 @@ const {
   adminPinOk,
   isAdminPinError,
   publicUser,
+  setUserPinByAdmin,
+  adminListUsers,
+  createUserPinOk,
+  MANAGE_PIN_REJECT_MSG,
+  SEBAS_MANAGE_MSG,
 } = require('./_tpvUsers')
 const { appendLogin, getAudit } = require('./_tpvAudit')
 const handleQzSign = require('./_qzSign')
@@ -133,6 +138,30 @@ function cors(req, res) {
 }
 
 /** Tope holgado: Wi‑Fi del local comparte IP (varios móviles). */
+function managePinFromBody(body) {
+  return String(
+    body.managePin || body.createPin || body.adminPin || body.pin || '',
+  ).trim()
+}
+
+async function sebasManageGate(req, res, body) {
+  const sessionUser = getSessionUser(req)
+  if (!isSebasUser(sessionUser)) {
+    json(res, 403, { ok: false, error: SEBAS_MANAGE_MSG })
+    return false
+  }
+  const mp = managePinFromBody(body || {})
+  if (!mp) {
+    json(res, 400, { ok: false, error: 'Introduce el PIN de gestión' })
+    return false
+  }
+  if (!(await createUserPinOk(mp))) {
+    json(res, 401, { ok: false, error: MANAGE_PIN_REJECT_MSG })
+    return false
+  }
+  return true
+}
+
 function pinRateLimited(req, res) {
   prunePinRateLimits()
   const lim = checkPinRateLimit(req, { max: 80, windowMs: 15 * 60 * 1000 })
@@ -255,11 +284,29 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'pendingUsers') {
+        if (!hasTpvSession(req)) {
+          return json(res, 401, { ok: false, error: 'unauthorized' })
+        }
+        if (!(await sebasManageGate(req, res, body))) return
         const store = await loadUsersStore()
         return json(res, 200, {
           ok: true,
           action: 'pendingUsers',
           users: pendingUsers(store),
+        })
+      }
+
+      if (action === 'listUsersAdmin') {
+        if (!hasTpvSession(req)) {
+          return json(res, 401, { ok: false, error: 'unauthorized' })
+        }
+        if (pinRateLimited(req, res)) return
+        if (!(await sebasManageGate(req, res, body))) return
+        const store = await loadUsersStore()
+        return json(res, 200, {
+          ok: true,
+          action: 'listUsersAdmin',
+          users: adminListUsers(store),
         })
       }
 
@@ -273,35 +320,21 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'setPin') {
+        if (!hasTpvSession(req)) {
+          return json(res, 401, { ok: false, error: 'unauthorized' })
+        }
         if (pinRateLimited(req, res)) return
+        if (!(await sebasManageGate(req, res, body))) return
         const userId = String(body.userId || '').trim()
-        const pin = String(body.pin || '').trim()
+        const pin = String(body.pin || body.userPin || '').trim()
         const pin2 = String(body.pinConfirm || body.pin2 || pin).trim()
         if (pin !== pin2) {
           return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
         }
         try {
-          // Siempre guarda el PIN (primer acceso). Entrar solo si allowTpvLogin.
-          const user = await setUserPin(userId, pin)
-          const allowed = await allowTpvLogin(user)
-          if (allowed) {
-            await issueSession(res, user)
-            auditLoginSafe('set_pin', user, 'primer acceso')
-            return json(res, 200, {
-              ok: true,
-              action: 'setPin',
-              user,
-              entered: true,
-            })
-          }
-          auditLoginSafe('set_pin', user, 'primer acceso (sin entrar)')
-          return json(res, 200, {
-            ok: true,
-            action: 'setPin',
-            user,
-            entered: false,
-            message: bootstrapLoginDeniedMessage(),
-          })
+          const user = await setUserPinByAdmin(userId, pin)
+          auditLoginSafe('set_pin', user, 'gestión Sebas')
+          return json(res, 200, { ok: true, action: 'setPin', user })
         } catch (err) {
           return json(res, 400, {
             ok: false,
@@ -324,42 +357,23 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'registerUser' || action === 'createUser') {
+        if (!hasTpvSession(req)) {
+          return json(res, 401, { ok: false, error: 'unauthorized' })
+        }
         if (pinRateLimited(req, res)) return
+        if (!(await sebasManageGate(req, res, body))) return
         try {
           const userPin = String(
-            body.userPin || body.newUserPin || body.pinUser || body.pin || '',
+            body.userPin || body.newUserPin || body.pinUser || '',
           ).trim()
           const pin2 = String(body.userPinConfirm || body.pinConfirm || userPin).trim()
           if (userPin !== pin2) {
             return json(res, 400, { ok: false, error: 'Los PIN no coinciden' })
           }
-          const createPin = String(
-            body.adminPin || body.createPin || '',
-          ).trim()
-          const isAdminCreate =
-            action === 'createUser' && createPin
-          const user = isAdminCreate
-            ? await createUser(body.name, createPin, userPin)
-            : await registerUser(body.name, userPin, createPin)
-          const allowed = await allowTpvLogin(user)
-          if (isAdminCreate && allowed) {
-            await issueSession(res, user)
-            auditLoginSafe('create_user', user, 'alta encargado')
-            return json(res, 200, {
-              ok: true,
-              action,
-              user,
-              entered: true,
-            })
-          }
-          setSessionCookie(res, false)
-          auditLoginSafe('register', user, 'alta — paso login')
-          return json(res, 200, {
-            ok: true,
-            action,
-            user,
-            entered: false,
-          })
+          const managePin = managePinFromBody(body)
+          const user = await createUser(body.name, managePin, userPin)
+          auditLoginSafe('create_user', user, 'gestión Sebas')
+          return json(res, 200, { ok: true, action, user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
           const status =
@@ -377,29 +391,16 @@ module.exports = async function handler(req, res) {
       }
 
       if (action === 'deleteUser') {
-        if (pinRateLimited(req, res)) return
-        const sessionUser = getSessionUser(req)
-        if (!isSebasUser(sessionUser)) {
-          return json(res, 403, {
-            ok: false,
-            error: 'Solo Sebas puede borrar usuarios del TPV',
-          })
+        if (!hasTpvSession(req)) {
+          return json(res, 401, { ok: false, error: 'unauthorized' })
         }
-        const sebasPin = String(
-          body.sebasPin || body.adminPin || body.pin || '',
-        ).trim()
+        if (pinRateLimited(req, res)) return
+        if (!(await sebasManageGate(req, res, body))) return
         try {
-          if (!sebasPin) {
-            return json(res, 400, { ok: false, error: 'Introduce tu PIN de Sebas' })
-          }
-          const sebasAuth = await authenticateUserPin('u-sebas', sebasPin)
-          if (!sebasAuth) {
-            return json(res, 401, { ok: false, error: 'PIN de Sebas incorrecto' })
-          }
           const user = body.userId
             ? await deleteUserById(body.userId)
             : await deleteUserByNameId(body.name)
-          auditLoginSafe('delete_user', user, 'baja Sebas')
+          auditLoginSafe('delete_user', user, 'baja gestión Sebas')
           return json(res, 200, { ok: true, action: 'deleteUser', user })
         } catch (err) {
           const msg = String(err && err.message ? err.message : err)
