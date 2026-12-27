@@ -125,8 +125,8 @@ async function main() {
   )
   await assert.rejects(
     () => registerUser('SinPin', '3333', '0000'),
-    /creación incorrecto/,
-    'registerUser exige PIN 3212',
+    /gestión incorrecto/,
+    'registerUser exige PIN de gestión',
   )
   assert.ok(isBootstrapUser(fisico) && isBootstrapUser(sebas) && !isBootstrapUser(ali))
   assert.ok((await getSessionEpoch()) > 0)
