@@ -9,8 +9,8 @@
  * El aviso «Actualiza para seguir» llega solo (poll / SW / API), sin que
  * el usuario recargue a mano. Pulsar Actualizar confirma y recarga.
  */
-const required = '2026-12-27-tpv-gestion-usuarios-sebas'
-const message = 'Actualiza — gestión de usuarios TPV (solo Sebas)'
+const required = '2026-12-27-tpv-mgmt-form-nombre'
+const message = 'Actualiza — gestión usuarios: nombre texto y dos PIN'
 
 function forceInfo() {
   return { required, message }

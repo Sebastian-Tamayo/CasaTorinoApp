@@ -1352,6 +1352,21 @@
       color: var(--muted);
       line-height: 1.35;
     }
+    .tpv-mgmt-form label,
+    .tpv-mgmt-lock .sub {
+      display: grid; gap: .3rem; margin: 0 0 .65rem;
+      font-size: .78rem; font-weight: 700; color: var(--muted);
+      text-align: left;
+    }
+    .tpv-mgmt-form input,
+    .tpv-mgmt-form select {
+      width: 100%; height: 44px; border-radius: 12px;
+      border: 1px solid var(--line2); background: var(--card); color: var(--ink);
+      font: inherit; font-size: 1rem; font-weight: 700; padding: 0 .75rem;
+    }
+    .tpv-mgmt-form input.tpv-mgmt-pin {
+      letter-spacing: .2em; font-variant-numeric: tabular-nums;
+    }
     .tpv-user-switch {
       display: inline-flex; align-items: center; max-width: 11rem;
     }
@@ -3696,7 +3711,8 @@
         <h3 id="tpvUserMgmtTitle">Gestión de usuarios</h3>
       </div>
       <p class="sub" id="tpvUserMgmtHint">Esta gestión la debe realizar Sebas.</p>
-      <label id="tpvUserMgmtLock" hidden>PIN de gestión
+      <div id="tpvUserMgmtLock" class="tpv-mgmt-lock" hidden>
+        <p class="sub">PIN de gestión</p>
         <div class="gate-dots" id="tpvMgmtDots" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="gate-pad" id="tpvMgmtPad">
           <button type="button" data-k="1">1</button>
@@ -3712,25 +3728,25 @@
           <button type="button" data-k="0">0</button>
           <button type="button" class="ghost" data-k="ok">OK</button>
         </div>
-      </label>
+      </div>
       <p class="gate-err" id="tpvUserMgmtErr" aria-live="polite"></p>
-      <div id="tpvUserMgmtBody" hidden>
+      <div id="tpvUserMgmtBody" class="tpv-mgmt-form" hidden>
         <div class="shift-notes-list" id="tpvUserMgmtList" aria-live="polite"></div>
         <input type="hidden" id="tpvMgmtEditId" value="" />
         <h4 style="margin:1rem 0 .35rem;font-size:.92rem">Alta o cambio de PIN</h4>
-        <label>Persona sin PIN aún
+        <label>Nombre del usuario
+          <input id="tpvMgmtName" type="text" inputmode="text" enterkeyhint="next" autocapitalize="words" autocomplete="off" maxlength="40" placeholder="Ej. María, Juan…" />
+        </label>
+        <label>PIN del usuario (4 dígitos)
+          <input id="tpvMgmtUserPin" class="tpv-mgmt-pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="····" />
+        </label>
+        <label>Repetir PIN del usuario
+          <input id="tpvMgmtUserPin2" class="tpv-mgmt-pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="new-password" placeholder="····" />
+        </label>
+        <label>O elegir del equipo (sin PIN aún)
           <select id="tpvMgmtPendingPick">
-            <option value="">— Nombre nuevo —</option>
+            <option value="">— No, es nombre nuevo arriba —</option>
           </select>
-        </label>
-        <label>Nombre
-          <input id="tpvMgmtName" type="text" maxlength="40" autocomplete="name" />
-        </label>
-        <label>PIN (4 dígitos)
-          <input id="tpvMgmtUserPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
-        </label>
-        <label>Repetir PIN
-          <input id="tpvMgmtUserPin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" />
         </label>
         <button type="button" class="btn-j start" id="tpvMgmtSaveUser" style="margin-top:.5rem"><i class="fa-solid fa-user-plus"></i> Guardar usuario / PIN</button>
       </div>
@@ -3965,7 +3981,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-27-tpv-gestion-usuarios-sebas'
+      const TPV_CLIENT_VERSION = '2026-12-27-tpv-mgmt-form-nombre'
       const TPV_SEED_USER_IDS = new Set([
         'u-tpv-fisico',
         'u-lore',
@@ -4545,6 +4561,12 @@
           resetTpvMgmtForm()
           await loadTpvMgmtPendingPick()
           await renderTpvUserMgmtList()
+          requestAnimationFrame(() => {
+            const nameEl = $('tpvMgmtName')
+            if (nameEl && !nameEl.readOnly) {
+              try { nameEl.focus({ preventScroll: true }) } catch { try { nameEl.focus() } catch {} }
+            }
+          })
         } catch (err) {
           console.warn('mgmt unlock', err)
           if ($('tpvUserMgmtErr')) $('tpvUserMgmtErr').textContent = 'No se pudo validar'
@@ -4603,6 +4625,11 @@
         const editId = String($('tpvMgmtEditId')?.value || '').trim()
         const pickId = String($('tpvMgmtPendingPick')?.value || '').trim()
         let name = String($('tpvMgmtName')?.value || '').trim()
+        if (!name && pickId) {
+          const sel = $('tpvMgmtPendingPick')
+          const opt = sel?.options?.[sel.selectedIndex]
+          name = String(opt?.textContent || '').trim()
+        }
         const userPin = String($('tpvMgmtUserPin')?.value || '').trim()
         const userPin2 = String($('tpvMgmtUserPin2')?.value || '').trim()
         if (userPin !== userPin2) {
@@ -4848,6 +4875,18 @@
 
       window.addEventListener('keydown', (e) => {
         unlockTpvAudio()
+        const mgmt = $('tpvUserMgmtModal')
+        if (mgmt && !mgmt.hidden) {
+          const lock = $('tpvUserMgmtLock')
+          if (lock && !lock.hidden) {
+            const t = e.target
+            if (t && t.closest?.('.tpv-mgmt-form')) return
+            if (e.key === 'Backspace') { e.preventDefault(); onMgmtPadKey('clear'); return }
+            if (e.key === 'Enter') { e.preventDefault(); onMgmtPadKey('ok'); return }
+            if (/^\d$/.test(e.key)) { e.preventDefault(); onMgmtPadKey(e.key) }
+          }
+          return
+        }
         if (!$('gate') || $('gate').hidden) return
         if (e.key === 'Backspace') { e.preventDefault(); onPinKey('clear'); return }
         if (e.key === 'Enter') { e.preventDefault(); onPinKey('ok'); return }
@@ -4908,13 +4947,36 @@
         if (!btn) return
         onMgmtPadKey(btn.getAttribute('data-k') || '')
       })
+      function bindMgmtPinInput(el) {
+        if (!el) return
+        el.addEventListener('input', () => {
+          const cleaned = String(el.value || '').replace(/\D+/g, '').slice(0, 4)
+          if (el.value !== cleaned) el.value = cleaned
+        })
+      }
+      bindMgmtPinInput($('tpvMgmtUserPin'))
+      bindMgmtPinInput($('tpvMgmtUserPin2'))
+
       $('tpvMgmtSaveUser')?.addEventListener('click', () => void saveTpvMgmtUser())
       $('tpvMgmtPendingPick')?.addEventListener('change', () => {
-        const id = String($('tpvMgmtPendingPick')?.value || '')
+        const sel = $('tpvMgmtPendingPick')
+        const id = String(sel?.value || '').trim()
         if (id && $('tpvMgmtEditId')) {
           $('tpvMgmtEditId').value = id
-          if ($('tpvMgmtName')) $('tpvMgmtName').readOnly = true
+          const opt = sel?.options?.[sel.selectedIndex]
+          if ($('tpvMgmtName')) {
+            $('tpvMgmtName').value = String(opt?.textContent || '').trim()
+            $('tpvMgmtName').readOnly = true
+          }
+        } else {
+          if ($('tpvMgmtEditId')) $('tpvMgmtEditId').value = ''
+          if ($('tpvMgmtName')) {
+            $('tpvMgmtName').value = ''
+            $('tpvMgmtName').readOnly = false
+          }
         }
+        if ($('tpvMgmtUserPin')) $('tpvMgmtUserPin').value = ''
+        if ($('tpvMgmtUserPin2')) $('tpvMgmtUserPin2').value = ''
       })
       $('gateLoginUser')?.addEventListener('change', () => {
         pinBuf = ''
@@ -7890,7 +7952,7 @@
           if (!target || !target.closest) return null
           if (target.closest(SKIP)) return null
           // Overlay plano / modales: no hijack del dedo (toques en mesas y acciones)
-          if (target.closest('#planoModal, .course-modal')) return null
+          if (target.closest('#planoModal, .course-modal, #tpvUserMgmtModal')) return null
           // Si tocas la cuenta, prioriza la zona bajo el dedo
           const direct = target.closest(ZONE)
           if (direct) return direct

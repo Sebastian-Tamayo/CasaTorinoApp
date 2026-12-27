@@ -31,6 +31,14 @@ assert.ok(
   'botón/modal gestión usuarios',
 )
 assert.ok(html.includes('btnTpvUserMgmt'), 'botón gestión id')
+assert.ok(
+  /id="tpvMgmtName"[^>]*inputmode="text"/.test(html),
+  'campo nombre con teclado texto',
+)
+assert.ok(
+  html.includes('id="tpvMgmtUserPin"') && html.includes('id="tpvMgmtUserPin2"'),
+  'dos campos PIN usuario',
+)
 
 assert.ok(
   !/Necesitas el PIN 3212/.test(usersJs),
