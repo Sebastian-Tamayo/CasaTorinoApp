@@ -6,8 +6,11 @@
   <title>TPV · Casa Torino</title>
   <meta name="robots" content="noindex,nofollow" />
   <meta name="theme-color" content="#0b0f14" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TPV Torino" />
+  <link rel="manifest" href="manifest-tpv.webmanifest" />
   <link rel="icon" type="image/jpeg" href="assets/logo.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -3981,7 +3984,7 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-27-tpv-mgmt-form-nombre'
+      const TPV_CLIENT_VERSION = '2026-12-27-tpv-pwa-actualizar'
       const TPV_SEED_USER_IDS = new Set([
         'u-tpv-fisico',
         'u-lore',
@@ -4007,10 +4010,25 @@
         )
       }
 
+      function tpvIsStandaloneApp() {
+        try {
+          return (
+            window.matchMedia('(display-mode: standalone)').matches ||
+            window.matchMedia('(display-mode: fullscreen)').matches ||
+            window.navigator.standalone === true
+          )
+        } catch {
+          return false
+        }
+      }
+
       function showTpvForceUpdate(message) {
         const overlay = $('tpvForceUpdate')
         const msg = $('tpvForceMsg')
-        if (msg) msg.textContent = message || 'Actualiza para seguir'
+        const hint = tpvIsStandaloneApp()
+          ? 'Hay una versión nueva. Pulsa Actualizar (no hace falta volver a instalar la app).'
+          : message || 'Actualiza para seguir'
+        if (msg) msg.textContent = hint
         if (overlay) overlay.hidden = false
         document.body.classList.add('tpv-force-blocked')
         // No parar sync ni cocina: el servicio debe seguir activo.
@@ -4053,34 +4071,21 @@
       window.__casaTorinoTpvClientVersion = TPV_CLIENT_VERSION
       window.__casaTorinoApplyTpvForce = applyTpvForceInfo
 
-      $('tpvForceBtn')?.addEventListener('click', async () => {
-        const required =
-          window.__casaTorinoTpvForceRequired || TPV_CLIENT_VERSION
-        await clearServerTpvSession()
+      async function reloadTpvClientFresh(required) {
         try {
           localStorage.setItem(TPV_ACK_KEY, String(required))
         } catch {}
-        // Limpiar SW/caché viejos para no acabar en página en blanco / otra ruta
         try {
-          const regs = await navigator.serviceWorker?.getRegistrations?.()
-          if (regs) {
-            for (const reg of regs) {
-              try {
-                if (reg.waiting) reg.waiting.postMessage?.({ type: 'skip-waiting' })
-              } catch {}
-              try {
-                await reg.unregister()
-              } catch {}
-            }
+          const reg = await navigator.serviceWorker?.getRegistration?.()
+          if (reg) {
+            try {
+              await reg.update()
+            } catch {}
+            try {
+              if (reg.waiting) reg.waiting.postMessage?.({ type: 'skip-waiting' })
+            } catch {}
           }
         } catch {}
-        try {
-          if (typeof caches !== 'undefined') {
-            const keys = await caches.keys()
-            await Promise.all(keys.map((k) => caches.delete(k)))
-          }
-        } catch {}
-        // SIEMPRE volver a tpv.html (nunca / ni otra página “desconocida”)
         const dest = new URL('/tpv.html', location.origin)
         dest.searchParams.set('v', String(Date.now()))
         try {
@@ -4090,10 +4095,25 @@
             if (!dest.searchParams.has(k)) dest.searchParams.set(k, val)
           }
         } catch {}
-        location.replace(dest.toString())
+        const url = dest.toString()
+        try {
+          await fetch(url, {
+            cache: 'reload',
+            credentials: 'same-origin',
+            headers: { 'Cache-Control': 'no-store' },
+          })
+        } catch {}
+        location.replace(url)
+      }
+
+      $('tpvForceBtn')?.addEventListener('click', async () => {
+        const required =
+          window.__casaTorinoTpvForceRequired || TPV_CLIENT_VERSION
+        await reloadTpvClientFresh(required)
       })
 
       const TPV_VERSION_POLL_MS = 5 * 60 * 1000
+      const TPV_VERSION_POLL_MS_STANDALONE = 90 * 1000
       let tpvVersionTimer = null
 
       async function pollTpvVersion() {
@@ -4112,12 +4132,16 @@
         }
       }
 
+      function tpvVersionPollInterval() {
+        return tpvIsStandaloneApp() ? TPV_VERSION_POLL_MS_STANDALONE : TPV_VERSION_POLL_MS
+      }
+
       function scheduleTpvVersionPoll() {
         if (tpvVersionTimer) clearInterval(tpvVersionTimer)
         tpvVersionTimer = null
         if (typeof document !== 'undefined' && document.hidden) return
         pollTpvVersion()
-        tpvVersionTimer = setInterval(pollTpvVersion, TPV_VERSION_POLL_MS)
+        tpvVersionTimer = setInterval(pollTpvVersion, tpvVersionPollInterval())
       }
 
       // Bloqueo inmediato si esta carga aún no fue confirmada
@@ -4128,17 +4152,35 @@
       // Poll muy lento + pausa si la pestaña está oculta (cuota CDN Hobby 1M/mes).
       scheduleTpvVersionPoll()
       document.addEventListener('visibilitychange', scheduleTpvVersionPoll)
+      window.addEventListener('pageshow', () => {
+        pollTpvVersion()
+      })
+      if (tpvIsStandaloneApp()) {
+        try {
+          document.body.classList.add('is-tpv-pwa')
+        } catch {}
+      }
 
-      // SW: el aviso llega a pestañas abiertas sin que pulsen refrescar
+      // SW: el aviso llega a pestañas / PWA abiertas sin que pulsen refrescar
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker
-            .register('/sw-tpv.js?v=usuarios-ok1')
-            .catch(() => {})
+          const swUrl = `/sw-tpv.js?v=${encodeURIComponent(TPV_CLIENT_VERSION)}`
+          navigator.serviceWorker.register(swUrl).catch(() => {})
         })
+        let tpvSwReloading = false
+        try {
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (tpvSwReloading) return
+            const need = String(window.__casaTorinoTpvForceRequired || '').trim()
+            if (!need || !tpvNeedsForceUpdate(need)) return
+            tpvSwReloading = true
+            void reloadTpvClientFresh(need)
+          })
+        } catch {}
         try {
           navigator.serviceWorker.addEventListener('message', (ev) => {
-            if (ev?.data?.type === 'tpv-force-update') {
+            const t = ev?.data?.type
+            if (t === 'tpv-force-update' || t === 'tpv-sw-updated') {
               applyTpvForceInfo({
                 required: ev.data.required,
                 message: ev.data.message || 'Actualiza para seguir',
