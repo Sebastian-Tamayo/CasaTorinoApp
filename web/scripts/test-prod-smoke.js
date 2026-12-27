@@ -517,7 +517,10 @@ try {
 try {
   const html = fs.readFileSync(path.join(root, 'tpv.html'), 'utf8')
   assert.ok(html.includes("new URL('/tpv.html', location.origin)"))
-  assert.ok(html.includes('unregister'))
+  assert.ok(html.includes('reloadTpvClientFresh'))
+  assert.ok(html.includes('skip-waiting'))
+  assert.ok(html.includes('manifest-tpv.webmanifest'))
+  assert.ok(fs.existsSync(path.join(root, 'manifest-tpv.webmanifest')))
   assert.ok(html.includes('TOTAL') || true)
   const print = fs.readFileSync(path.join(root, 'printService.js'), 'utf8')
   assert.ok(print.includes('total-sameline') || print.includes('MISMA línea') || print.includes('padRowWidth(\'TOTAL\''))
