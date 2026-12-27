@@ -554,6 +554,27 @@ try {
   fail('tpv-version-aligned', err)
 }
 
+// —— 10a) Rollout TPV: misma versión que apps instaladas + API no bloquea builds recientes ——
+try {
+  delete require.cache[require.resolve(path.join(root, 'api/_tpvVersion.js'))]
+  const tpvVer = require(path.join(root, 'api/_tpvVersion.js'))
+  assert.strictEqual(tpvVer.required, '2026-12-27-tpv-gestion-usuarios-sebas')
+  assert.ok(tpvVer.clientVersionOk({ headers: { 'x-tpv-client-version': tpvVer.required } }))
+  assert.ok(
+    tpvVer.clientVersionOk({
+      headers: { 'x-tpv-client-version': '2026-12-27-tpv-pwa-actualizar' },
+    }),
+  )
+  assert.ok(
+    !tpvVer.clientVersionOk({
+      headers: { 'x-tpv-client-version': '2026-12-26-tpv-kick-all-keep-users' },
+    }),
+  )
+  ok('tpv-rollout-version')
+} catch (err) {
+  fail('tpv-rollout-version', err)
+}
+
 // —— 10b) Total día: verifyEditPin acepta también admin TPV (2908) ——
 try {
   const carta = fs.readFileSync(path.join(root, 'api/carta.js'), 'utf8')

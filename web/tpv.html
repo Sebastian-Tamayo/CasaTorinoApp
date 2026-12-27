@@ -3984,7 +3984,12 @@
        * - web/api/_tpvVersion.js → required
        * Al publicar un cambio del TPV: subir los 3 al mismo valor y desplegar.
        */
-      const TPV_CLIENT_VERSION = '2026-12-27-tpv-pwa-actualizar'
+      const TPV_CLIENT_VERSION = '2026-12-27-tpv-gestion-usuarios-sebas'
+      const TPV_ROLLOUT_LINE = new Set([
+        '2026-12-27-tpv-gestion-usuarios-sebas',
+        '2026-12-27-tpv-mgmt-form-nombre',
+        '2026-12-27-tpv-pwa-actualizar',
+      ])
       const TPV_SEED_USER_IDS = new Set([
         'u-tpv-fisico',
         'u-lore',
@@ -4043,10 +4048,15 @@
       function tpvNeedsForceUpdate(required) {
         const need = String(required || '').trim()
         if (!need) return false
-        // Solo muro si el HTML cargado es de otra versión.
-        // Si ya coincide, no bloquear por falta de ACK (kioskos / storage limpio
-        // dejaban el TPV en «Actualizar» y no se podía abrir el Plano).
-        if (String(TPV_CLIENT_VERSION) !== need) return true
+        const cur = String(TPV_CLIENT_VERSION)
+        // Misma etiqueta de despliegue o build más reciente de esta oleada: no muro.
+        if (cur === need) {
+          // fall through to ACK below
+        } else if (TPV_ROLLOUT_LINE.has(cur) && TPV_ROLLOUT_LINE.has(need)) {
+          return false
+        } else if (cur !== need) {
+          return true
+        }
         try {
           if (String(localStorage.getItem(TPV_ACK_KEY) || '') !== need) {
             localStorage.setItem(TPV_ACK_KEY, need)
