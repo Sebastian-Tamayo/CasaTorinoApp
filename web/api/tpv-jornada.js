@@ -280,6 +280,28 @@ function reconcilePaymentsToTotal(payments, saleTotal) {
   return list
 }
 
+/** Tras corregir líneas del ticket: reparte el nuevo total entre efectivo/tarjeta. */
+function alignPaymentsToSaleTotal(payments, saleTotal) {
+  const list = (payments || [])
+    .map((p) => ({
+      ...p,
+      amount: round2(p.amount),
+    }))
+    .filter((p) => toCents(p.amount) > 0)
+  const target = toCents(saleTotal)
+  if (target <= 0) return []
+  if (!list.length) return []
+  const sum = list.reduce((a, p) => a + toCents(p.amount), 0)
+  if (sum === target) return list
+  if (Math.abs(sum - target) <= 2) return reconcilePaymentsToTotal(list, saleTotal)
+  if (sum <= 0) return list
+  const scaled = list.map((p) => ({
+    ...p,
+    amount: fromCents(Math.round((toCents(p.amount) / sum) * target)),
+  }))
+  return reconcilePaymentsToTotal(scaled, saleTotal)
+}
+
 /**
  * Pagos 1→N por venta. Compat: si no hay `payments`, usa paymentMethod + total.
  */
@@ -300,7 +322,7 @@ function normalizePayments(raw, saleTotal) {
       amount,
     })
   }
-  if (out.length) return reconcilePaymentsToTotal(out, saleTotal)
+  if (out.length) return alignPaymentsToSaleTotal(out, saleTotal)
   const pm = normalizePaymentMethod(raw?.paymentMethod)
   const method = pm === 'tarjeta' ? 'tarjeta' : 'efectivo'
   const amount = round2(Number(saleTotal) || 0)
@@ -889,6 +911,18 @@ module.exports = async function handler(req, res) {
           // Recalcular base/IVA 10% hostelería
           sale.base = round2(sale.total / 1.1)
           sale.iva = round2(sale.total - sale.base)
+          const paySource = {
+            payments: sale.payments || sales[idx].payments,
+            paymentMethod: sale.paymentMethod || sales[idx].paymentMethod,
+          }
+          sale.payments = alignPaymentsToSaleTotal(
+            normalizePayments(paySource, Number(sales[idx].total) || sale.total),
+            sale.total,
+          )
+          if (!sale.payments.length) {
+            sale.payments = normalizePayments(paySource, sale.total)
+          }
+          sale.paymentMethod = derivePaymentMethod(sale.payments)
           sales[idx] = sale
         }
         state = { ...state, sales, updatedAt: now }
@@ -955,3 +989,7 @@ module.exports = async function handler(req, res) {
     )
   }
 }
+
+module.exports.alignPaymentsToSaleTotal = alignPaymentsToSaleTotal
+module.exports.buildTotals = buildTotals
+module.exports.normalizePayments = normalizePayments
