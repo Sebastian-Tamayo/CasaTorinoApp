@@ -326,6 +326,7 @@ try {
   assert.ok(informes.includes('maybeTriggerWeeklyMondayBackup'))
   assert.ok(informes.includes('maybeTriggerWeeklyScheduledBackup'))
   assert.ok(informes.includes('tuesday_catchup'))
+  assert.ok(informes.includes('monday_14'))
   assert.ok(informes.includes('getInformeStatus'))
   assert.ok(informes.includes('cafebartorino@gmail.com'))
   assert.ok(informes.includes('sundayTickets'))
@@ -340,7 +341,7 @@ try {
   assert.ok(informes.includes('daysPreview'))
   assert.ok(informes.includes('loadLiveJornadaCierre') || informes.includes('jornada-live'))
   assert.ok(informes.includes('c.dayKey') || informes.includes('c && c.dayKey'))
-  // Semanal principal: al cerrar jornada del domingo
+  // Semanal opcional temprano: al cerrar jornada del domingo
   assert.ok(jornada.includes('maybeTriggerWeeklyAfterSundayClose'))
   assert.ok(jornada.includes('informeSemanal'))
   const health = fs.readFileSync(path.join(root, 'api/_opsHealth.js'), 'utf8')
@@ -356,11 +357,15 @@ try {
   assert.ok(vercel.crons.some((c) => c.path === '/api/ops-daily-purge'))
   assert.ok(
     vercel.crons.some((c) => c.schedule === '0 6 * * *'),
-    'cron 06:00 UTC (~07 Madrid) purge + backup lun',
+    'cron 06:00 UTC purge diario',
   )
   assert.ok(
-    vercel.crons.some((c) => c.schedule === '0 9 * * *'),
-    'cron 09:00 UTC (~10 Madrid) backup semanal',
+    vercel.crons.some((c) => c.schedule === '0 13 * * *'),
+    'cron 13:00 UTC (~14:00 Madrid) semanal lunes',
+  )
+  assert.ok(
+    !vercel.crons.some((c) => c.schedule === '0 9 * * *'),
+    'ya no cron 09:00 UTC (demasiado pronto para domingo cerrado)',
   )
   ok('cron-informes-wired')
 } catch (err) {

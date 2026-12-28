@@ -5,14 +5,12 @@
  * INVARIANTES (no romper en próximos lanzamientos):
  * 1) Un cierre de jornada = un día: dayKey = opsDay del startedAt (08:00 Madrid).
  *    Si cierran sábado a las 00:30 → jornada del sábado (no del domingo).
- * 2) Semanal (principal): SOLO al cerrar la jornada con opsDay = domingo
- *    (cierren domingo noche O lunes a cualquier hora — no hace falta 00:30).
- *    Nunca por “es domingo en el calendario” (eso disparaba el mail al cerrar
- *    el sábado a las 00:10 y marcaba already_sent con el domingo a 0 €).
- * 3) Semanal (programado, Hobby 2 crons 06:00 y 09:00 UTC):
- *    - Lunes 07–16 Madrid (cubre ambos crons invierno/verano)
- *    - Martes 07–12 Madrid (catch-up si lunes falló)
- *    Force si envío prematuro o si el domingo salió a 0 € y ahora hay ventas.
+ * 2) Semanal (opcional temprano): al cerrar jornada opsDay = domingo
+ *    (domingo noche o lunes cualquier hora). Nunca por calendario civil.
+ * 3) Semanal (GARANTIZADO): lunes ~14:00 Europe/Madrid
+ *    Cron Hobby `0 13 * * *` (= 14:00 CET / 15:00 CEST). Ventana lun 13–15.
+ *    Así el domingo ya está cerrado. Martes 07–12 catch-up si falló.
+ *    Force si envío prematuro o domingo a 0 € con ventas después.
  * 4) Destinatario fijo: cafebartorino@gmail.com
  * 5) Mensual: día 1 ~08:00 Madrid.
  */
@@ -1117,9 +1115,10 @@ async function shouldForceWeeklyResend(prev, range) {
 }
 
 /**
- * Backup programado del semanal (Hobby: crons 06:00 y 09:00 UTC cada día).
- * - Lunes 07–16 Madrid → cubre ambos crons (invierno ~07/10, verano ~08/11)
- * - Martes 07–12 Madrid → catch-up si el lunes falló o el envío fue malo
+ * Envío programado del semanal (fiable, con domingo ya cerrado).
+ * Hobby: cron diario 13:00 UTC → lunes ~14:00 Madrid (CET) / ~15:00 (CEST).
+ * - Lunes 13–15 Madrid → envío garantizado (ventana del cron 14h)
+ * - Martes 07–12 Madrid → catch-up si el lunes falló
  * Idempotente; force si prematuro o domingo vacío corregible.
  */
 async function maybeTriggerWeeklyScheduledBackup(now = new Date()) {
@@ -1127,7 +1126,8 @@ async function maybeTriggerWeeklyScheduledBackup(now = new Date()) {
   const hour = madridHour(now)
 
   let window = null
-  if (wd === 'Mon' && hour >= 7 && hour <= 16) window = 'monday'
+  // Principal: lunes ~14:00 (no por la mañana: el domingo puede seguir abierto)
+  if (wd === 'Mon' && hour >= 13 && hour <= 15) window = 'monday_14'
   else if (wd === 'Tue' && hour >= 7 && hour <= 12) window = 'tuesday_catchup'
   else {
     return {
@@ -1136,6 +1136,7 @@ async function maybeTriggerWeeklyScheduledBackup(now = new Date()) {
       reason: 'outside_weekly_backup_window',
       wd,
       hour,
+      hint: 'Semanal programado: lunes 14:00 Europe/Madrid (cron 13:00 UTC)',
     }
   }
 
@@ -1244,7 +1245,7 @@ async function getInformeStatus(now = new Date()) {
       at: log.sent[k] && log.sent[k].at ? log.sent[k].at : null,
       mode: log.sent[k] && log.sent[k].mode ? log.sent[k].mode : null,
     })),
-    mondayBackupWouldRun: wd === 'Mon' && hour >= 9 && hour <= 14,
+    mondayBackupWouldRun: wd === 'Mon' && hour >= 13 && hour <= 15,
   }
 }
 
